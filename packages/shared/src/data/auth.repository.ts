@@ -18,7 +18,7 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 
-import type { Profile, RiderStatus } from '../domain/types';
+import { tieneRol, type Profile, type RiderStatus, type UserRole } from '../domain/types';
 import {
   crearErrorConCodigo,
   extraerCodigoErrorFirebase,
@@ -138,11 +138,27 @@ async function reclamarDniEnIndice(
   }
 }
 
-function errorRolIncompatible(rolExistente: Profile['rol']): Error {
-  const appDestino = rolExistente === 'conductor' ? 'Conductor' : 'Pasajero';
-  return new Error(
-    `Esta cuenta está registrada como ${rolExistente}. Ingresa desde la aplicación de ${appDestino}.`,
-  );
+function construirRolesActivos(
+  perfil: Pick<Profile, 'rol' | 'roles'> | null,
+  rolNuevo: UserRole,
+): UserRole[] {
+  const conjunto = new Set<UserRole>();
+  if (perfil?.rol === 'pasajero' || perfil?.rol === 'conductor') {
+    conjunto.add(perfil.rol);
+  }
+  if (Array.isArray(perfil?.roles)) {
+    for (const r of perfil.roles) {
+      if (r === 'pasajero' || r === 'conductor') {
+        conjunto.add(r);
+      }
+    }
+  }
+  // Todo conductor también puede viajar como pasajero en su cuenta única
+  if (rolNuevo === 'conductor') {
+    conjunto.add('pasajero');
+  }
+  conjunto.add(rolNuevo);
+  return Array.from(conjunto);
 }
 
 export const authRepository = {
@@ -154,7 +170,7 @@ export const authRepository = {
     password: string;
     nombre: string;
     telefono: string;
-    rol: Profile['rol'];
+    rol: UserRole;
     vehiculo?: string | null;
   }): Promise<{ user: User; perfil: Profile }> {
     const emailLimpio = validarEmail(datos.email);
@@ -188,13 +204,14 @@ export const authRepository = {
   },
 
   /**
-   * Inicia sesión con correo y contraseña en Firebase Auth, validando opcionalmente
-   * que el rol del perfil coincida con la aplicación actual.
+   * Inicia sesión con correo y contraseña en Firebase Auth.
+   * Bajo arquitectura de Cuenta Única Multi-Rol, si la cuenta ya existe con otro rol,
+   * habilita automáticamente el rol de la app actual (en modo `pendiente` para conductores).
    */
   async iniciarSesionConEmail(
     email: string,
     password: string,
-    rolEsperado?: Profile['rol'],
+    rolEsperado?: UserRole,
   ): Promise<User> {
     const emailLimpio = validarEmail(email);
     const passwordValida = validarContrasenaLogin(password);
@@ -210,22 +227,18 @@ export const authRepository = {
     }
 
     if (rolEsperado) {
-      const perfil = await this.obtenerPerfil(cred.user.uid);
-      if (perfil && perfil.rol !== rolEsperado) {
-        await signOut(auth);
-        throw errorRolIncompatible(perfil.rol);
-      }
+      await this.activarRolEnPerfil(rolEsperado).catch(() => undefined);
     }
     return cred.user;
   },
 
   /**
    * Inicia sesión o registra usuario mediante Google Sign-In con su idToken.
-   * Impide usar una cuenta de otro rol en la app equivocada.
+   * Bajo Cuenta Única Multi-Rol, reutiliza la misma cuenta entre app-pasajero y app-conductor.
    */
   async iniciarSesionConGoogle(
     idToken: string,
-    rolPorDefecto: Profile['rol'] = 'pasajero',
+    rolPorDefecto: UserRole = 'pasajero',
   ): Promise<{ user: User; perfil: Profile }> {
     const credential = GoogleAuthProvider.credential(idToken);
     const cred = await signInWithCredential(auth, credential);
@@ -233,12 +246,9 @@ export const authRepository = {
 
     // Verificar si ya tiene perfil en Firestore
     let perfil = await this.obtenerPerfil(user.uid);
-    if (perfil && perfil.rol !== rolPorDefecto) {
-      await signOut(auth);
-      throw errorRolIncompatible(perfil.rol);
-    }
-
-    if (!perfil) {
+    if (perfil) {
+      perfil = await this.activarRolEnPerfil(rolPorDefecto);
+    } else {
       perfil = await this.crearPerfil(user.uid, {
         nombre: user.displayName || user.email?.split('@')[0] || 'Usuario',
         telefono: user.phoneNumber || '',
@@ -256,6 +266,63 @@ export const authRepository = {
     }
 
     return { user, perfil };
+  },
+
+  /**
+   * Habilita el rol solicitado (`pasajero` o `conductor`) dentro del perfil único
+   * del usuario autenticado sin sobrescribir su `rol` original ni auto-aprobar KYC.
+   */
+  async activarRolEnPerfil(rol: UserRole): Promise<Profile> {
+    const user = auth.currentUser;
+    if (!user) throw new Error('Sesión no iniciada.');
+
+    const perfilActual = await this.obtenerPerfil(user.uid);
+    if (!perfilActual) {
+      return this.crearPerfil(user.uid, {
+        nombre: user.displayName || user.email?.split('@')[0] || 'Usuario',
+        telefono: user.phoneNumber || '',
+        rol,
+        email: user.email,
+        foto_url: user.photoURL,
+        telefono_verificado: Boolean(user.phoneNumber),
+      });
+    }
+
+    const yaTieneRol = tieneRol(perfilActual, rol);
+    const faltaEstadoDocs =
+      rol === 'conductor' && !perfilActual.estado_documentos;
+    const rolesCalculados = construirRolesActivos(perfilActual, rol);
+    const rolesActuales = Array.isArray(perfilActual.roles)
+      ? perfilActual.roles
+      : [];
+    const rolesCambiaron =
+      rolesCalculados.length !== rolesActuales.length ||
+      rolesCalculados.some((r) => !rolesActuales.includes(r));
+
+    if (yaTieneRol && !faltaEstadoDocs && !rolesCambiaron) {
+      return perfilActual;
+    }
+
+    const ahora = new Date().toISOString();
+    const payload: Record<string, unknown> = {
+      roles: rolesCalculados,
+      updated_at: ahora,
+    };
+
+    if (faltaEstadoDocs) {
+      payload.estado_documentos = 'pendiente';
+    }
+
+    const docRef = doc(db, COLECCION_PERFILES, user.uid);
+    await updateDoc(docRef, payload);
+
+    const actualizado = await this.obtenerPerfil(user.uid);
+    return actualizado ?? {
+      ...perfilActual,
+      roles: rolesCalculados,
+      ...(faltaEstadoDocs ? { estado_documentos: 'pendiente' as const } : {}),
+      updated_at: ahora,
+    };
   },
 
   /**
@@ -293,14 +360,14 @@ export const authRepository = {
     datos: {
       nombre: string;
       telefono: string;
-      rol: Profile['rol'];
+      rol: UserRole;
       vehiculo?: string | null;
       email?: string | null;
       foto_url?: string | null;
       telefono_verificado?: boolean;
     },
   ): Promise<Profile> {
-    const rolSeguro: Profile['rol'] =
+    const rolSeguro: UserRole =
       datos.rol === 'conductor' ? 'conductor' : 'pasajero';
 
     const docRef = doc(db, COLECCION_PERFILES, usuarioId);
@@ -313,6 +380,7 @@ export const authRepository = {
     const nuevoPerfil: Profile = {
       id: usuarioId,
       rol: rolSeguro,
+      roles: rolSeguro === 'conductor' ? ['pasajero', 'conductor'] : ['pasajero'],
       nombre: datos.nombre,
       telefono: datos.telefono,
       telefono_verificado: Boolean(datos.telefono_verificado),

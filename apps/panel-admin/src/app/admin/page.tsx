@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 
 import { db } from '@/lib/firebase';
-import type { Profile, SolicitudViaje } from '@/lib/types';
+import { tieneRol, type Profile, type SolicitudViaje } from '@/lib/types';
 import { useRealtimeSync } from '@/lib/useRealtimeSync';
 import { AuthGuard } from '@/components/AuthGuard';
 import { Header } from '@/components/Header';
@@ -95,12 +95,12 @@ export default function DashboardAdminPage() {
     return map;
   }, [usuarios]);
 
-  // Métricas calculadas en tiempo real
-  const totalConductores = usuarios.filter((u) => u.rol === 'conductor').length;
+  // Métricas calculadas en tiempo real (compatible con Cuenta Única Multi-Rol)
+  const totalConductores = usuarios.filter((u) => tieneRol(u, 'conductor')).length;
   const conductoresEnLinea = usuarios.filter(
-    (u) => u.rol === 'conductor' && u.esta_conectado,
+    (u) => tieneRol(u, 'conductor') && u.esta_conectado,
   ).length;
-  const totalPasajeros = usuarios.filter((u) => u.rol === 'pasajero').length;
+  const totalPasajeros = usuarios.filter((u) => tieneRol(u, 'pasajero')).length;
 
   const viajesActivos = solicitudes.filter(
     (s) =>
@@ -315,7 +315,7 @@ export default function DashboardAdminPage() {
             </Link>
           </div>
 
-          {usuarios.filter((u) => u.rol === 'conductor').length === 0 ? (
+          {usuarios.filter((u) => tieneRol(u, 'conductor')).length === 0 ? (
             <div className="py-12 text-center rounded-xl bg-gray-900/40 border border-gray-800/80">
               <Users className="mx-auto h-8 w-8 text-gray-600 mb-2" />
               <p className="text-xs text-gray-400">No hay conductores registrados</p>
@@ -323,7 +323,7 @@ export default function DashboardAdminPage() {
           ) : (
             <div className="space-y-3.5">
               {usuarios
-                .filter((u) => u.rol === 'conductor')
+                .filter((u) => tieneRol(u, 'conductor'))
                 .slice(0, 6)
                 .map((cond) => (
                   <div

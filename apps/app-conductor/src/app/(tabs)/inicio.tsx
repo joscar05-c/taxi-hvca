@@ -499,6 +499,11 @@ export default function PantallaInicio() {
   }, [ubicacionConductor, recalcularCercanas]);
 
   const manejarNuevaSolicitud = useCallback((solicitud: SolicitudViaje) => {
+    // Anti-autofraude multi-rol: nunca mostrar en el radar una solicitud propia del mismo usuario
+    if (sesion?.user.uid && solicitud.pasajero_id === sesion.user.uid) {
+      return;
+    }
+
     solicitudesPendientesRef.current.set(solicitud.id, solicitud);
     const pos = ubicacionRef.current;
     if (!pos) return;
@@ -517,7 +522,7 @@ export default function PantallaInicio() {
         (a, b) => a.distanciaKm - b.distanciaKm,
       );
     });
-  }, []);
+  }, [sesion?.user.uid]);
 
   const manejarSolicitudEliminada = useCallback((solicitudId: string) => {
     solicitudesPendientesRef.current.delete(solicitudId);

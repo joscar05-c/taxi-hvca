@@ -22,10 +22,11 @@ import {
 } from 'lucide-react';
 
 import { db } from '@/lib/firebase';
-import type {
-  EstadoDocumentosConductor,
-  Profile,
-  UserRole,
+import {
+  tieneRol,
+  type EstadoDocumentosConductor,
+  type Profile,
+  type UserRole,
 } from '@/lib/types';
 import { useRealtimeSync } from '@/lib/useRealtimeSync';
 import { AuthGuard } from '@/components/AuthGuard';
@@ -46,6 +47,7 @@ export default function UsuariosPage() {
   const [editTelefonoVerificado, setEditTelefonoVerificado] = useState(false);
   const [editVehiculo, setEditVehiculo] = useState('');
   const [editRol, setEditRol] = useState<UserRole>('pasajero');
+  const [editEsConductor, setEditEsConductor] = useState(false);
   const [editDni, setEditDni] = useState('');
   const [editLicencia, setEditLicencia] = useState('');
   const [editSoat, setEditSoat] = useState('');
@@ -88,6 +90,7 @@ export default function UsuariosPage() {
     setEditTelefonoVerificado(Boolean(u.telefono_verificado));
     setEditVehiculo(u.vehiculo || '');
     setEditRol(u.rol);
+    setEditEsConductor(tieneRol(u, 'conductor'));
     setEditDni(u.dni_conductor || '');
     setEditLicencia(u.licencia_conductor || '');
     setEditSoat(u.soat_conductor || '');
@@ -99,16 +102,27 @@ export default function UsuariosPage() {
     if (!usuarioEditar) return;
     setGuardando(true);
     try {
+      const habilitadoConductor = editRol === 'conductor' || editEsConductor;
+      const rolesActualizados: UserRole[] =
+        editRol === 'admin'
+          ? habilitadoConductor
+            ? ['pasajero', 'conductor']
+            : ['pasajero']
+          : habilitadoConductor
+            ? ['pasajero', 'conductor']
+            : ['pasajero'];
+
       const payload: Record<string, unknown> = {
         nombre: editNombre.trim(),
         telefono: editTelefono.trim(),
         telefono_verificado: editTelefonoVerificado,
         vehiculo: editVehiculo.trim() || null,
         rol: editRol,
+        roles: rolesActualizados,
         updated_at: new Date().toISOString(),
       };
 
-      if (editRol === 'conductor') {
+      if (habilitadoConductor) {
         payload.dni_conductor = editDni.trim() || null;
         payload.licencia_conductor = editLicencia.trim() || null;
         payload.soat_conductor = editSoat.trim() || null;
@@ -145,7 +159,8 @@ export default function UsuariosPage() {
       (u.dni_conductor && u.dni_conductor.includes(term)) ||
       u.id.toLowerCase().includes(term);
 
-    const matchRol = filtroRol === 'todos' || u.rol === filtroRol;
+    const matchRol =
+      filtroRol === 'todos' || tieneRol(u, filtroRol as UserRole);
     const matchConexion =
       filtroConexion === 'todos' ||
       (filtroConexion === 'online' && u.esta_conectado) ||
@@ -254,7 +269,11 @@ export default function UsuariosPage() {
                     </td>
 
                     <td className="py-4">
-                      <StatusBadge role={u.rol} />
+                      <div className="flex flex-wrap items-center gap-1">
+                        {u.rol === 'admin' ? <StatusBadge role="admin" /> : null}
+                        {tieneRol(u, 'conductor') ? <StatusBadge role="conductor" /> : null}
+                        {tieneRol(u, 'pasajero') ? <StatusBadge role="pasajero" /> : null}
+                      </div>
                     </td>
 
                     <td className="py-4 text-gray-300">
@@ -270,7 +289,7 @@ export default function UsuariosPage() {
                     </td>
 
                     <td className="py-4">
-                      {u.rol === 'conductor' ? (
+                      {tieneRol(u, 'conductor') ? (
                         <div>
                           {u.vehiculo ? (
                             <div className="flex items-center gap-1.5 text-gray-300 font-medium">
@@ -405,20 +424,36 @@ export default function UsuariosPage() {
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1">
-                  Rol en la Plataforma
+                  Rol Principal en la Plataforma
                 </label>
                 <select
                   value={editRol}
-                  onChange={(e) => setEditRol(e.target.value as UserRole)}
+                  onChange={(e) => {
+                    const nuevoRol = e.target.value as UserRole;
+                    setEditRol(nuevoRol);
+                    if (nuevoRol === 'conductor') setEditEsConductor(true);
+                  }}
                   className="w-full rounded-xl bg-gray-900 border border-gray-800 px-3.5 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 >
                   <option value="pasajero">Pasajero</option>
                   <option value="conductor">Conductor</option>
                   <option value="admin">Administrador (Acceso al Panel)</option>
                 </select>
+
+                {editRol !== 'conductor' && (
+                  <label className="mt-2.5 flex items-center gap-2.5 rounded-xl bg-gray-900/70 border border-gray-800 px-3.5 py-2 text-xs font-medium text-gray-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editEsConductor}
+                      onChange={(e) => setEditEsConductor(e.target.checked)}
+                      className="h-4 w-4 accent-emerald-500 rounded"
+                    />
+                    <span>Habilitado también como Conductor (Cuenta Única Multi-Rol)</span>
+                  </label>
+                )}
               </div>
 
-              {editRol === 'conductor' && (
+              {(editRol === 'conductor' || editEsConductor) && (
                 <div className="space-y-3 rounded-2xl bg-gray-900/60 border border-gray-800 p-4">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
                     Vehículo y Documentación KYC

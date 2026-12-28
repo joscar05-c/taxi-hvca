@@ -8,7 +8,7 @@ import {
 } from '@react-native-google-signin/google-signin';
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 
-import type { Profile } from '../domain/types';
+import type { UserRole } from '../domain/types';
 import { authRepository } from '../data/auth.repository';
 import { auth } from '../data/firebaseClient';
 import { traducirErrorFirebaseAuth } from '../utils/validation';
@@ -20,7 +20,7 @@ export interface UseGoogleLoginResult {
   disponible: boolean;
 }
 
-export function useGoogleLogin(rol: Profile['rol'] = 'pasajero'): UseGoogleLoginResult {
+export function useGoogleLogin(rol: UserRole = 'pasajero'): UseGoogleLoginResult {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,16 +47,9 @@ export function useGoogleLogin(rol: Profile['rol'] = 'pasajero'): UseGoogleLogin
         const cred = await signInWithPopup(auth, new GoogleAuthProvider());
         const user = cred.user;
         const existente = await authRepository.obtenerPerfil(user.uid);
-        if (existente && existente.rol !== rol) {
-          await authRepository.cerrarSesion();
-          const appDestino =
-            existente.rol === 'conductor' ? 'Conductor' : 'Pasajero';
-          setError(
-            `Esta cuenta está registrada como ${existente.rol}. Ingresa desde la aplicación de ${appDestino}.`,
-          );
-          return;
-        }
-        if (!existente) {
+        if (existente) {
+          await authRepository.activarRolEnPerfil(rol);
+        } else {
           await authRepository.crearPerfil(user.uid, {
             nombre: user.displayName || user.email?.split('@')[0] || 'Usuario',
             telefono: user.phoneNumber || '',

@@ -188,6 +188,9 @@ export const viajesRepository = {
       }
 
       const solicitudData = solicitudSnap.data() as Omit<SolicitudViaje, 'id'>;
+      if (solicitudData.pasajero_id === conductorId) {
+        throw new Error('No puedes ofertar en tu propia solicitud de viaje.');
+      }
       if (solicitudData.estado !== 'buscando') {
         throw new Error(
           solicitudData.estado === 'cancelada'
@@ -243,6 +246,9 @@ export const viajesRepository = {
       }
 
       const solicitudActual = solicitudSnap.data() as Omit<SolicitudViaje, 'id'>;
+      if (solicitudActual.pasajero_id === conductorId) {
+        throw new Error('No puedes aceptar una oferta de tu propia cuenta.');
+      }
       if (solicitudActual.estado === 'cancelada') {
         throw new Error('No se puede aceptar la oferta porque la solicitud fue cancelada.');
       }

@@ -19,6 +19,8 @@ export type EstadoDocumentosConductor =
 export interface Profile {
   id: string;
   rol: UserRole;
+  /** Roles habilitados en la cuenta única (ej. `['pasajero', 'conductor']`). */
+  roles?: UserRole[];
   nombre: string;
   telefono: string;
   telefono_verificado?: boolean;
@@ -81,4 +83,17 @@ export interface ConfiguracionTarifas {
   comision_porcentaje: number;
   updated_at: string;
   updated_by?: string | null;
+}
+
+/**
+ * Determina si un perfil tiene habilitado un rol específico (soporta `rol` legado y `roles[]` multi-rol).
+ */
+export function tieneRol(
+  perfil: Pick<Profile, 'rol' | 'roles'> | null | undefined,
+  rol: UserRole,
+): boolean {
+  if (!perfil) return false;
+  if (perfil.rol === rol) return true;
+  if (Array.isArray(perfil.roles) && perfil.roles.includes(rol)) return true;
+  return false;
 }

@@ -18,7 +18,7 @@ const CONFIG_DESTINO = {
     badge: 'MODO CONDUCTOR',
     titulo: '¿Manejas taxi en Huancavelica?',
     descripcion:
-      'Regístrate en Taxi HVCA Conductor, recibe solicitudes cercanas y genera ingresos a tu ritmo.',
+      'Ingresa con tu misma cuenta en Taxi HVCA Conductor (tu teléfono ya verificado se conserva) y completa tus documentos para recibir carreras.',
     cta: 'Abrir app Conductor →',
     icono: 'volante' as const,
   },
@@ -29,7 +29,7 @@ const CONFIG_DESTINO = {
     badge: 'MODO PASAJERO',
     titulo: '¿Necesitas pedir un taxi?',
     descripcion:
-      'Cambia a Taxi HVCA Pasajero para solicitar un viaje cuando no estés conduciendo.',
+      'Usa tu misma cuenta en Taxi HVCA Pasajero para solicitar un viaje cuando no estés conduciendo.',
     cta: 'Abrir app Pasajero →',
     icono: 'mapa' as const,
   },

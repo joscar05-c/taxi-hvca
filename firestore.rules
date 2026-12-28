@@ -1,6 +1,18 @@
 // ===============================================================
-// Assumed Data Model (Uniqueness Index Collections)
+// Assumed Data Model (Multi-Role Profiles & Uniqueness Indexes)
 // ===============================================================
+//
+// Collection: perfiles
+// Document ID: Firebase Auth UID (1:1 Cuenta Única Multi-Rol)
+// Key Fields:
+//   - id: string (required, immutable, must match document ID / request.auth.uid)
+//   - rol: string (required, immutable by client, 'pasajero' | 'conductor' | 'admin')
+//   - roles: list<string> (optional, 1..2 items, subset of ['pasajero', 'conductor'], never 'admin')
+//   - telefono_verificado: bool (only true when backed by Firebase Auth phone_number)
+//   - estado_documentos: string (optional, 'pendiente' | 'en_revision' | 'aprobado' | 'rechazado';
+//       non-admin clients may only initialize 'pendiente' or submit 'en_revision', never 'aprobado')
+//   - calificacion_promedio: number (5.0 on create, immutable by owner)
+//   - created_at: string (immutable)
 //
 // Collection: telefonos_registrados
 // Document ID: Peruvian E.164 mobile number (^\\+519[0-9]{8}$, 12 chars)
@@ -62,7 +74,13 @@ service cloud.firestore {
     function hasRole(role) {
       return isAuthenticated() &&
         requesterProfileExists() &&
-        requesterProfile().rol == role;
+        (
+          requesterProfile().rol == role ||
+          (
+            requesterProfile().get('roles', []) is list &&
+            role in requesterProfile().get('roles', [])
+          )
+        );
     }
 
     function hasVerifiedPhoneInProfile() {
@@ -72,11 +90,16 @@ service cloud.firestore {
     }
 
     function isApprovedDriver() {
-      return isAuthenticated() &&
-        requesterProfileExists() &&
-        requesterProfile().rol == 'conductor' &&
+      return hasRole('conductor') &&
         requesterProfile().get('telefono_verificado', false) == true &&
         requesterProfile().get('estado_documentos', 'pendiente') == 'aprobado';
+    }
+
+    function isValidClientRolesList(roles) {
+      return roles is list &&
+        roles.size() >= 1 &&
+        roles.size() <= 2 &&
+        roles.hasOnly(['pasajero', 'conductor']);
     }
 
     function isValidIsoTimestampString(value) {
@@ -122,6 +145,10 @@ service cloud.firestore {
         isOwner(userId) &&
         request.resource.data.id == userId &&
         request.resource.data.rol in ['pasajero', 'conductor'] &&
+        (
+          !('roles' in request.resource.data) ||
+          isValidClientRolesList(request.resource.data.roles)
+        ) &&
         request.resource.data.calificacion_promedio == 5.0 &&
         (
           !('estado_documentos' in request.resource.data) ||
@@ -133,8 +160,9 @@ service cloud.firestore {
         )
       );
 
-      // Actualización: impide escalada de privilegios (cambio de rol/id/calificación propia/aprobación KYC)
-      // o permite actualizar calificación promedio al evaluar un viaje.
+      // Actualización: impide escalada de privilegios (cambio de rol/id/calificación propia/aprobación KYC),
+      // soporta Cuenta Única Multi-Rol (`roles` en ['pasajero', 'conductor']) y permite actualizar
+      // la calificación promedio al evaluar un viaje.
       allow update: if isAdmin() || (
         isOwner(userId) &&
         request.resource.data.id == resource.data.id &&
@@ -143,10 +171,38 @@ service cloud.firestore {
         request.resource.data.calificacion_promedio == resource.data.calificacion_promedio &&
         request.resource.data.created_at == resource.data.created_at &&
         (
+          request.resource.data.get('roles', null) == resource.data.get('roles', null) ||
+          (
+            'roles' in request.resource.data &&
+            isValidClientRolesList(request.resource.data.roles)
+          )
+        ) &&
+        (
           request.resource.data.get('estado_documentos', null) == resource.data.get('estado_documentos', null) ||
           (
-            resource.data.rol == 'conductor' &&
-            request.resource.data.get('estado_documentos', null) == 'en_revision'
+            resource.data.get('estado_documentos', null) == null &&
+            request.resource.data.get('estado_documentos', null) == 'pendiente' &&
+            (
+              resource.data.rol == 'conductor' ||
+              (
+                request.resource.data.get('roles', []) is list &&
+                'conductor' in request.resource.data.get('roles', [])
+              )
+            )
+          ) ||
+          (
+            request.resource.data.get('estado_documentos', null) == 'en_revision' &&
+            (
+              resource.data.rol == 'conductor' ||
+              (
+                resource.data.get('roles', []) is list &&
+                'conductor' in resource.data.get('roles', [])
+              ) ||
+              (
+                request.resource.data.get('roles', []) is list &&
+                'conductor' in request.resource.data.get('roles', [])
+              )
+            )
           )
         ) &&
         (
@@ -208,7 +264,7 @@ service cloud.firestore {
       // Actualización restringida por rol, campos modificados y máquina de estados:
       allow update: if isAdmin() || (
         isAuthenticated() && (
-          // A) Pasajero acepta una oferta de un conductor
+          // A) Pasajero acepta una oferta de un conductor (prohibido auto-aceptarse)
           (
             resource.data.pasajero_id == request.auth.uid &&
             resource.data.estado == 'buscando' &&
@@ -216,6 +272,7 @@ service cloud.firestore {
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'conductor_id', 'precio_final']) &&
             request.resource.data.conductor_id is string &&
             request.resource.data.conductor_id.size() > 0 &&
+            request.resource.data.conductor_id != request.auth.uid &&
             request.resource.data.precio_final is number &&
             request.resource.data.precio_final > 0
           ) ||
@@ -295,10 +352,13 @@ service cloud.firestore {
       allow create: if isAdmin() || (
         isApprovedDriver() &&
         request.resource.data.conductor_id == request.auth.uid &&
+        request.resource.data.solicitud_id is string &&
+        request.resource.data.solicitud_id.size() > 0 &&
         request.resource.data.precio is number &&
         request.resource.data.precio > 0 &&
         exists(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)) &&
-        get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.estado == 'buscando'
+        get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.estado == 'buscando' &&
+        get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.pasajero_id != request.auth.uid
       );
 
       allow update: if isAdmin() || (
@@ -306,10 +366,13 @@ service cloud.firestore {
         resource.data.conductor_id == request.auth.uid &&
         request.resource.data.conductor_id == resource.data.conductor_id &&
         request.resource.data.solicitud_id == resource.data.solicitud_id &&
+        request.resource.data.solicitud_id is string &&
+        request.resource.data.solicitud_id.size() > 0 &&
         request.resource.data.precio is number &&
         request.resource.data.precio > 0 &&
-        exists(/databases/$(database)/documents/solicitudes_viaje/$(resource.data.solicitud_id)) &&
-        get(/databases/$(database)/documents/solicitudes_viaje/$(resource.data.solicitud_id)).data.estado == 'buscando'
+        exists(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)) &&
+        get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.estado == 'buscando' &&
+        get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.pasajero_id != request.auth.uid
       );
 
       allow delete: if isAdmin() || (

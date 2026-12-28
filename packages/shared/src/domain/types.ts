@@ -1,4 +1,5 @@
 export type UserRole = 'pasajero' | 'conductor';
+export type ProfileRole = UserRole | 'admin';
 
 export type RiderStatus = 'disponible' | 'en_viaje' | 'offline';
 
@@ -84,7 +85,9 @@ export type EstadoDocumentosConductor =
  */
 export type Profile = {
   id: string;
-  rol: UserRole;
+  rol: ProfileRole;
+  /** Roles habilitados en la cuenta única (ej. `['pasajero', 'conductor']`). */
+  roles?: UserRole[];
   nombre: string;
   telefono: string;
   telefono_verificado?: boolean;
@@ -208,3 +211,17 @@ export const TARIFAS_POR_DEFECTO: ConfiguracionTarifas = {
   updated_at: '',
   updated_by: null,
 };
+
+/**
+ * Determina si un perfil tiene habilitado el rol indicado (`pasajero` o `conductor`),
+ * soportando tanto perfiles legados (solo `rol`) como cuentas únicas multi-rol (`roles[]`).
+ */
+export function tieneRol(
+  perfil: Pick<Profile, 'rol' | 'roles'> | null | undefined,
+  rol: UserRole,
+): boolean {
+  if (!perfil) return false;
+  if (perfil.rol === rol) return true;
+  if (Array.isArray(perfil.roles) && perfil.roles.includes(rol)) return true;
+  return false;
+}

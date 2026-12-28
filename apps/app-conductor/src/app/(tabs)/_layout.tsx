@@ -27,10 +27,10 @@ function TabIcono({
 }
 
 export default function TabsLayout() {
-  const { session, perfil } = useAuthStore();
+  const { session } = useAuthStore();
   const insets = useSafeAreaInsets();
 
-  if (!session || (perfil && perfil.rol !== 'conductor')) {
+  if (!session) {
     return <Redirect href="/login" />;
   }
 
