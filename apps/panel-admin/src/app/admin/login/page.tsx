@@ -108,16 +108,16 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-[#091A15] px-4 py-12 overflow-hidden">
+    <div className="relative flex min-h-screen items-center justify-center bg-[#120726] px-4 py-12 overflow-hidden">
       {/* Background ambient glowing orbs */}
-      <div className="pointer-events-none absolute -top-40 -left-40 h-96 w-96 rounded-full bg-[#FFB800]/12 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-[#00C2A8]/15 blur-3xl" />
+      <div className="pointer-events-none absolute -top-40 -left-40 h-96 w-96 rounded-full bg-[#6D28D9]/30 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-[#FACC15]/15 blur-3xl" />
 
       {/* Back to public site button */}
       <div className="absolute top-6 left-6 z-10">
         <Link
           href="/"
-          className="flex items-center gap-2 rounded-xl bg-[#0F2922]/80 hover:bg-[#173C32] px-4 py-2 text-xs font-medium text-gray-300 hover:text-white border border-[#00C2A8]/20 transition-colors backdrop-blur-sm"
+          className="flex items-center gap-2 rounded-xl bg-[#1D0B3B]/80 hover:bg-[#2E1065] px-4 py-2 text-xs font-medium text-violet-200 hover:text-white border border-violet-500/25 transition-colors backdrop-blur-sm"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Volver al portal público</span>
@@ -128,16 +128,16 @@ export default function AdminLoginPage() {
         {/* Brand Header */}
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex items-center justify-center">
-            <LogoHakuWeb size={60} variant="inti" className="shadow-xl shadow-[#FFB800]/20 rounded-2xl" />
+            <LogoHakuWeb size={64} className="shadow-xl shadow-[#6D28D9]/35" />
           </div>
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#00C2A8]/15 px-3 py-1 text-xs font-semibold text-[#00C2A8] border border-[#00C2A8]/30 mb-3">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#6D28D9]/25 px-3 py-1 text-xs font-semibold text-[#FACC15] border border-[#FACC15]/30 mb-3">
             <ShieldCheck className="h-3.5 w-3.5" />
             <span>MÓDULO DE SEGURIDAD / ADMIN</span>
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white">
-            Consola Haku <span className="text-[#FFB800]">Ride</span>
+            Consola Haku <span className="text-[#FACC15]">Ride</span>
           </h1>
-          <p className="mt-1.5 text-sm text-gray-300/80">
+          <p className="mt-1.5 text-sm text-violet-200/75">
             Ingresa con tu cuenta de administrador autorizada
           </p>
         </div>
@@ -190,7 +190,7 @@ export default function AdminLoginPage() {
             <button
               type="submit"
               disabled={submitting || googleLoading}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#FFB800] hover:bg-[#E0A100] py-3 text-sm font-extrabold text-[#0F2922] shadow-lg shadow-[#FFB800]/20 focus:outline-none transition-all disabled:opacity-50"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] py-3 text-sm font-extrabold text-white shadow-lg shadow-[#6D28D9]/30 focus:outline-none transition-all disabled:opacity-50"
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

@@ -111,7 +111,7 @@ export default function PantallaPerfilPasajero() {
                 <Icono
                   nombre="estrella"
                   size={16}
-                  color={colores.primario}
+                  color={colores.acento}
                   relleno
                 />
                 <Text style={styles.valorMetrica}>
@@ -127,7 +127,7 @@ export default function PantallaPerfilPasajero() {
                   size={16}
                   color={
                     perfil?.telefono_verificado
-                      ? colores.acentoOscuro
+                      ? colores.exito
                       : colores.advertencia
                   }
                 />
@@ -209,14 +209,14 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: colores.secundario,
+    backgroundColor: colores.primario,
     borderWidth: 2,
-    borderColor: colores.primario,
+    borderColor: colores.acento,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textoAvatar: {
-    color: colores.primario,
+    color: colores.acento,
     fontSize: 22,
     fontWeight: '900',
   },

@@ -245,7 +245,7 @@ export function BuscadorDireccionesModal({
               style={styles.input}
             />
             {buscando ? (
-              <ActivityIndicator size="small" color={colores.acentoOscuro} />
+              <ActivityIndicator size="small" color={colores.primario} />
             ) : consulta.length > 0 ? (
               <Pressable
                 onPress={() => setConsulta('')}
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     borderWidth: 1.5,
-    borderColor: colores.acento,
+    borderColor: colores.primario,
     borderRadius: radios.md,
     backgroundColor: colores.fondo,
     paddingHorizontal: 12,
@@ -425,13 +425,13 @@ const styles = StyleSheet.create({
   },
   puntoOrigen: {
     borderRadius: 5,
-    backgroundColor: colores.acento,
+    backgroundColor: colores.primario,
   },
   puntoDestino: {
     borderRadius: 3,
-    backgroundColor: colores.primario,
+    backgroundColor: colores.acento,
     borderWidth: 1.5,
-    borderColor: colores.secundario,
+    borderColor: colores.texto,
   },
   input: {
     flex: 1,
@@ -553,7 +553,7 @@ const styles = StyleSheet.create({
   distanciaSugerencia: {
     fontSize: 12,
     fontWeight: '700',
-    color: colores.acentoOscuro,
+    color: colores.primario,
   },
   cajaVacio: {
     backgroundColor: colores.fondo,
@@ -585,7 +585,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   textoBotonVacioMapa: {
-    color: colores.secundario,
+    color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '800',
   },

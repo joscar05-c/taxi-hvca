@@ -3,11 +3,11 @@
 @tailwind utilities;
 
 :root {
-  --background: #091a15;
+  --background: #120726;
   --foreground: #f7f8fa;
-  --haku-inti: #ffb800;
-  --haku-ande: #0f2922;
-  --haku-teal: #00c2a8;
+  --haku-purple: #6d28d9;
+  --haku-yellow: #facc15;
+  --haku-ink: #18181b;
 }
 
 body {
@@ -25,29 +25,29 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(15, 41, 34, 0.55);
+  background: rgba(29, 11, 59, 0.55);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 194, 168, 0.35);
+  background: rgba(109, 40, 217, 0.55);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 194, 168, 0.6);
+  background: rgba(250, 204, 21, 0.7);
 }
 
-/* Glassmorphism helpers con identidad Verde Ande Oscuro */
+/* Glassmorphism helpers con identidad Haku Ride (#6D28D9 + #FACC15) */
 .glass-panel {
-  background: rgba(15, 41, 34, 0.72);
+  background: rgba(24, 11, 48, 0.78);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(0, 194, 168, 0.14);
+  border: 1px solid rgba(167, 139, 250, 0.18);
 }
 
 .glass-card {
-  background: rgba(23, 60, 50, 0.52);
+  background: rgba(38, 18, 74, 0.56);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(250, 204, 21, 0.14);
 }

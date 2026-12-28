@@ -30,21 +30,21 @@ export function Sidebar() {
   ];
 
   return (
-    <aside className="fixed left-0 top-0 bottom-0 z-40 flex w-72 flex-col justify-between border-r border-[#00C2A8]/15 bg-[#091A15]/95 backdrop-blur-xl">
+    <aside className="fixed left-0 top-0 bottom-0 z-40 flex w-72 flex-col justify-between border-r border-violet-500/20 bg-[#120726]/95 backdrop-blur-xl">
       {/* Brand header */}
       <div className="p-6">
         <div className="flex items-center gap-3">
-          <LogoHakuWeb size={44} variant="inti" className="shadow-lg shadow-[#FFB800]/15 rounded-xl" />
+          <LogoHakuWeb size={44} className="shadow-lg shadow-[#6D28D9]/30" />
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-extrabold tracking-tight text-white">
-                Haku <span className="text-[#FFB800]">Ride</span>
+                Haku <span className="text-[#FACC15]">Ride</span>
               </h1>
-              <span className="rounded bg-[#00C2A8]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#00C2A8] border border-[#00C2A8]/30">
+              <span className="rounded bg-[#6D28D9]/25 px-1.5 py-0.5 text-[10px] font-bold text-[#FACC15] border border-[#FACC15]/30">
                 ADMIN
               </span>
             </div>
-            <p className="text-xs text-gray-400">Consola de Control</p>
+            <p className="text-xs text-violet-200/70">Consola de Control</p>
           </div>
         </div>
 
@@ -70,13 +70,13 @@ export function Sidebar() {
               href={item.href}
               className={`flex items-center gap-3.5 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-200 ${
                 isActive
-                  ? 'bg-gradient-to-r from-emerald-500/20 to-teal-500/10 text-emerald-400 border border-emerald-500/30 shadow-sm'
-                  : 'text-gray-400 hover:bg-gray-800/60 hover:text-gray-200'
+                  ? 'bg-[#6D28D9]/30 text-[#FACC15] border border-[#FACC15]/30 shadow-sm'
+                  : 'text-gray-300/80 hover:bg-violet-950/60 hover:text-white'
               }`}
             >
               <Icon
                 className={`h-5 w-5 transition-transform duration-200 ${
-                  isActive ? 'text-emerald-400 scale-110' : 'text-gray-400'
+                  isActive ? 'text-[#FACC15] scale-110' : 'text-violet-300/60'
                 }`}
               />
               {item.label}

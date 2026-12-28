@@ -261,7 +261,7 @@ export default function PantallaHistorialConductor() {
                             key={i}
                             nombre="estrella"
                             size={13}
-                            color={colores.primario}
+                            color={colores.acento}
                             relleno
                           />
                         ))}
@@ -285,7 +285,7 @@ export default function PantallaHistorialConductor() {
                             <Icono
                               nombre="estrella"
                               size={20}
-                              color={colores.primario}
+                              color={colores.acento}
                               relleno
                             />
                           </Pressable>
@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
   valorResumen: {
     fontSize: 18,
     fontWeight: '800',
-    color: colores.primario,
+    color: '#FFFFFF',
   },
   etiquetaResumen: {
     fontSize: 11,
@@ -364,21 +364,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: radios.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.16)',
+    borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   chipFiltroActivo: {
-    backgroundColor: colores.primario,
-    borderColor: colores.primario,
+    backgroundColor: colores.acento,
+    borderColor: colores.acento,
   },
   textoChipFiltro: {
     fontSize: 12,
     fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.85)',
+    color: 'rgba(255, 255, 255, 0.88)',
   },
   textoChipFiltroActivo: {
-    color: colores.secundario,
+    color: colores.texto,
     fontWeight: '800',
   },
   centrado: {

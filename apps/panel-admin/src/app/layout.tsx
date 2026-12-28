@@ -3,7 +3,7 @@ import '../styles/globals.css';
 import { AuthProvider } from '../lib/authContext';
 
 export const metadata: Metadata = {
-  title: 'Haku Ride — Muévete seguro y a precio justo en Huancavelica',
+  title: 'Haku Ride — Tu viaje seguro y a precio justo en Huancavelica',
   description:
     'Pide tu Haku Ride o afíliate como conductor en Huancavelica. Negocia tu tarifa libremente, viaja con GPS en tiempo real y conductores 100% verificados.',
   keywords: [
@@ -22,7 +22,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="es" className="dark">
-      <body className="bg-[#091A15] text-[#F7F8FA] antialiased selection:bg-[#FFB800] selection:text-[#0F2922]">
+      <body className="bg-[#120726] text-[#F7F8FA] antialiased selection:bg-[#FACC15] selection:text-[#18181B]">
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

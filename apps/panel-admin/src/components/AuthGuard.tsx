@@ -20,12 +20,12 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#091A15] text-white">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#120726] text-white">
         <div className="relative mb-4 flex items-center justify-center">
-          <LogoHakuWeb size={64} variant="inti" className="shadow-xl shadow-[#FFB800]/20 rounded-2xl" />
-          <Loader2 className="absolute -bottom-2 -right-2 h-6 w-6 animate-spin text-[#00C2A8]" />
+          <LogoHakuWeb size={64} className="shadow-xl shadow-[#6D28D9]/30" />
+          <Loader2 className="absolute -bottom-2 -right-2 h-6 w-6 animate-spin text-[#FACC15]" />
         </div>
-        <p className="text-sm font-medium text-gray-300 animate-pulse">
+        <p className="text-sm font-medium text-violet-200 animate-pulse">
           Verificando credenciales de Haku Ride...
         </p>
       </div>
@@ -39,7 +39,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   // Si está autenticado en Firebase pero no tiene rol de administrador
   if (!isAdmin) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#091A15] px-4 text-center">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#120726] px-4 text-center">
         <div className="glass-panel w-full max-w-md rounded-3xl p-8 border border-rose-500/30 shadow-2xl">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-400 border border-rose-500/30">
             <ShieldAlert className="h-7 w-7" />
@@ -62,7 +62,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#091A15] text-[#F7F8FA] flex">
+    <div className="min-h-screen bg-[#120726] text-[#F7F8FA] flex">
       <Sidebar />
       <main className="ml-72 flex-1 p-8 overflow-y-auto min-h-screen">
         <div className="mx-auto max-w-7xl">{children}</div>

@@ -32,7 +32,8 @@ export function Button({
   estilo,
 }: ButtonProps) {
   const inactivo = deshabilitado || cargando;
-  const textoBlanco = variante === 'oscuro' || variante === 'peligro';
+  const textoBlanco =
+    variante === 'primario' || variante === 'oscuro' || variante === 'peligro';
   const conElevacion =
     !inactivo &&
     (variante === 'primario' ||
@@ -40,11 +41,7 @@ export function Button({
       variante === 'accent' ||
       variante === 'acento');
 
-  const colorTexto = textoBlanco
-    ? colores.fondo
-    : variante === 'primario' || variante === 'accent' || variante === 'acento'
-      ? colores.textoSobrePrimario
-      : colores.texto;
+  const colorTexto = textoBlanco ? '#FFFFFF' : colores.texto;
 
   return (
     <Pressable
@@ -103,14 +100,14 @@ const styles = StyleSheet.create({
     minHeight: 54,
   },
   primario: { backgroundColor: colores.primario },
-  oscuro: { backgroundColor: colores.secundario },
+  oscuro: { backgroundColor: colores.secundarioOscuro },
   secundario: {
     backgroundColor: colores.fondo,
     borderWidth: 1.2,
     borderColor: colores.borde,
   },
   peligro: { backgroundColor: colores.peligro },
-  accent: { backgroundColor: colores.primario },
+  accent: { backgroundColor: colores.acento },
   acento: { backgroundColor: colores.acento },
   presionado: { opacity: 0.9, transform: [{ scale: 0.985 }] },
   deshabilitado: { opacity: 0.5 },

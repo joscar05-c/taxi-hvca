@@ -240,7 +240,7 @@ export default function PantallaHistorialPasajero() {
                             key={i}
                             nombre="estrella"
                             size={13}
-                            color={colores.primario}
+                            color={colores.acento}
                             relleno
                           />
                         ))}
@@ -264,7 +264,7 @@ export default function PantallaHistorialPasajero() {
                             <Icono
                               nombre="estrella"
                               size={20}
-                              color={colores.primario}
+                              color={colores.acento}
                               relleno
                             />
                           </Pressable>
@@ -319,8 +319,8 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.16)',
   },
   chipFiltroActivo: {
-    backgroundColor: colores.primario,
-    borderColor: colores.primario,
+    backgroundColor: colores.acento,
+    borderColor: colores.acento,
   },
   textoChipFiltro: {
     fontSize: 12,
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
     color: 'rgba(255, 255, 255, 0.85)',
   },
   textoChipFiltroActivo: {
-    color: colores.secundario,
+    color: colores.texto,
     fontWeight: '800',
   },
   centrado: {

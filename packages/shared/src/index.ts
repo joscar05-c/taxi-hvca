@@ -76,8 +76,9 @@ export { Input } from './ui/Input';
 export type { InputProps } from './ui/Input';
 export { LogoHaku } from './ui/LogoHaku';
 export type { LogoHakuProps } from './ui/LogoHaku';
-export { OnboardingCarousel } from './ui/OnboardingCarousel';
+export { ONBOARDING_IMAGENES, OnboardingCarousel } from './ui/OnboardingCarousel';
 export type {
+  EstiloSlideOnboarding,
   OnboardingCarouselProps,
   OnboardingSlide,
 } from './ui/OnboardingCarousel';

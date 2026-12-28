@@ -1015,7 +1015,7 @@ export default function PantallaMapa() {
           {puntoOrigenMapa && puntoDestinoMapa ? (
             <Polyline
               coordinates={[puntoOrigenMapa, puntoDestinoMapa]}
-              strokeColor={colores.acento}
+              strokeColor={colores.primario}
               strokeWidth={4}
             />
           ) : null}
@@ -1025,7 +1025,7 @@ export default function PantallaMapa() {
               coordinate={coordsConductor}
               title={perfilConductor?.nombre ?? 'Tu conductor'}
               description={perfilConductor?.vehiculo ?? 'Ubicación en tiempo real'}
-              pinColor={colores.primario}
+              pinColor={colores.acento}
             />
           ) : null}
 
@@ -1036,7 +1036,7 @@ export default function PantallaMapa() {
             viajeAceptado?.estado === 'en_camino_origen') ? (
             <Polyline
               coordinates={[coordsConductor, puntoOrigenMapa]}
-              strokeColor={colores.primario}
+              strokeColor={colores.acento}
               strokeWidth={3}
               lineDashPattern={[6, 4]}
             />
@@ -1438,7 +1438,7 @@ export default function PantallaMapa() {
               <>
                 <View style={styles.cabeceraBuscando}>
                   <View style={styles.filaTituloBuscando}>
-                    <ActivityIndicator size="small" color={colores.acentoOscuro} />
+                    <ActivityIndicator size="small" color={colores.primario} />
                     <Text style={styles.buscando}>Buscando conductores...</Text>
                   </View>
                   <View style={styles.pillPrecioOfrecido}>
@@ -1514,7 +1514,7 @@ export default function PantallaMapa() {
                                 <Icono
                                   nombre="estrella"
                                   size={12}
-                                  color={colores.primario}
+                                  color={colores.acento}
                                   relleno
                                 />
                                 <Text style={styles.ofertaRating}>
@@ -1663,7 +1663,7 @@ export default function PantallaMapa() {
             viajeAceptado.estado !== 'completado' &&
             viajeAceptado.estado !== 'cancelada' ? (
               <View style={styles.badgeEtaConductor}>
-                <Icono nombre="taxi" size={16} color={colores.acentoOscuro} />
+                <Icono nombre="taxi" size={16} color={colores.primario} />
                 <Text style={styles.textoEtaConductor}>
                   A ~{infoConductorViaje.minutos} min ({infoConductorViaje.km.toFixed(1)} km){' '}
                   {infoConductorViaje.haciaDestino
@@ -1690,7 +1690,7 @@ export default function PantallaMapa() {
                       <Icono
                         nombre="estrella"
                         size={12}
-                        color={colores.primario}
+                        color={colores.acento}
                         relleno
                       />
                       <Text style={styles.ratingConductor}>
@@ -1763,7 +1763,7 @@ export default function PantallaMapa() {
                         size={28}
                         color={
                           estrella <= estrellasSeleccionadas
-                            ? colores.primario
+                            ? colores.acento
                             : colores.borde
                         }
                         relleno={estrella <= estrellasSeleccionadas}
@@ -1900,16 +1900,16 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   pinCirculoOrigen: {
-    backgroundColor: colores.acento,
+    backgroundColor: colores.primario,
   },
   pinCirculoDestino: {
-    backgroundColor: colores.primario,
+    backgroundColor: colores.acento,
   },
   pinPunto: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: colores.secundario,
+    backgroundColor: '#FFFFFF',
   },
   pinTriangulo: {
     width: 0,
@@ -1924,10 +1924,10 @@ const styles = StyleSheet.create({
     marginTop: -2,
   },
   pinTrianguloOrigen: {
-    borderTopColor: colores.acento,
+    borderTopColor: colores.primario,
   },
   pinTrianguloDestino: {
-    borderTopColor: colores.primario,
+    borderTopColor: colores.acento,
   },
   /* Controles superiores */
   barraSuperiorFlotante: {
@@ -2029,14 +2029,14 @@ const styles = StyleSheet.create({
     color: colores.textoSecundario,
   },
   bannerInfo: {
-    backgroundColor: colores.acentoSuave,
+    backgroundColor: colores.primarioSuave,
     borderRadius: radios.sm + 2,
     paddingHorizontal: 12,
     paddingVertical: 8,
     marginBottom: 10,
   },
   textoBannerInfo: {
-    color: colores.acentoOscuro,
+    color: colores.primario,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -2104,7 +2104,7 @@ const styles = StyleSheet.create({
   etiquetaPreviaPin: {
     fontSize: 11,
     fontWeight: '700',
-    color: colores.acentoOscuro,
+    color: colores.primario,
     marginBottom: 1,
   },
   textoPreviaPin: {
@@ -2265,7 +2265,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   cajaTarifaEnfocada: {
-    borderColor: colores.acento,
+    borderColor: colores.primario,
     backgroundColor: colores.fondo,
   },
   prefijoMoneda: {
@@ -2371,16 +2371,16 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: colores.secundario,
+    backgroundColor: colores.primario,
     borderWidth: 1.5,
-    borderColor: colores.primario,
+    borderColor: colores.acento,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textoAvatarOferta: {
     fontSize: 14,
     fontWeight: '800',
-    color: colores.primario,
+    color: colores.acento,
   },
   tarjetaTexto: {
     flex: 1,
@@ -2445,7 +2445,7 @@ const styles = StyleSheet.create({
     backgroundColor: colores.borde,
   },
   lineaPasoActiva: {
-    backgroundColor: colores.acento,
+    backgroundColor: colores.primario,
   },
   lineaPasoEspaciador: {
     flex: 1,
@@ -2462,11 +2462,11 @@ const styles = StyleSheet.create({
   },
   nodoPasoActivo: {
     backgroundColor: colores.primario,
-    borderColor: colores.secundario,
+    borderColor: colores.primario,
   },
   nodoPasoCompletado: {
-    backgroundColor: colores.acento,
-    borderColor: colores.acento,
+    backgroundColor: colores.exito,
+    borderColor: colores.exito,
   },
   numeroPaso: {
     fontSize: 11,
@@ -2474,7 +2474,7 @@ const styles = StyleSheet.create({
     color: colores.textoSuave,
   },
   numeroPasoActivo: {
-    color: colores.secundario,
+    color: '#FFFFFF',
   },
   labelPaso: {
     fontSize: 11,
@@ -2506,9 +2506,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: colores.acentoSuave,
+    backgroundColor: colores.primarioSuave,
     borderWidth: 1,
-    borderColor: colores.acentoBorde,
+    borderColor: colores.primarioBorde,
     borderRadius: radios.md,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -2517,7 +2517,7 @@ const styles = StyleSheet.create({
   textoEtaConductor: {
     fontSize: 13,
     fontWeight: '700',
-    color: colores.acentoOscuro,
+    color: colores.primario,
   },
   cardConductorViaje: {
     flexDirection: 'row',
@@ -2534,14 +2534,14 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colores.secundario,
+    backgroundColor: colores.primario,
     borderWidth: 1.5,
-    borderColor: colores.primario,
+    borderColor: colores.acento,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textoAvatarConductor: {
-    color: colores.primario,
+    color: colores.acento,
     fontSize: 15,
     fontWeight: '800',
   },

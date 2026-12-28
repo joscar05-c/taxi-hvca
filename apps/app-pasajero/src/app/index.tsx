@@ -2,6 +2,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 
 import {
+  ONBOARDING_IMAGENES,
   OnboardingCarousel,
   colores,
   useAuthStore,
@@ -11,34 +12,31 @@ import {
 
 const SLIDES_PASAJERO: OnboardingSlide[] = [
   {
-    id: 'pasajero-mapa',
-    etiqueta: 'Mapa en vivo',
-    titulo: 'Pide tu Haku Ride al instante',
+    id: 'pasajero-inicio',
+    estiloSlide: 'amarillo-hero',
+    imagen: ONBOARDING_IMAGENES.slide1,
+    titulo: 'Tu viaje seguro en Huancavelica',
     descripcion:
-      'Detectamos tu ubicación en Huancavelica, busca tu destino y solicita tu taxi en segundos sin llamadas.',
-    icono: 'taxi',
-    colorFondoIcono: colores.primarioSuave,
-    colorAcento: colores.secundario,
+      'Pide un taxi en segundos y llega a tu destino sin complicaciones.',
+    etiquetaBoton: 'Siguiente',
   },
   {
-    id: 'pasajero-precio',
-    etiqueta: 'Tarifa justa',
-    titulo: 'Acuerda el precio ideal',
+    id: 'pasajero-mapa',
+    estiloSlide: 'amarillo-sheet',
+    imagen: ONBOARDING_IMAGENES.slide2,
+    titulo: 'Rápido y en tiempo real',
     descripcion:
-      'Propón tu tarifa, compara ofertas de conductores verificados cercanos y elige con libertad.',
-    icono: 'acuerdo',
-    colorFondoIcono: colores.acentoSuave,
-    colorAcento: colores.acentoOscuro,
+      'Sigue tu taxi en el mapa y conoce el tiempo exacto de llegada.',
+    etiquetaBoton: 'Siguiente',
   },
   {
     id: 'pasajero-seguridad',
-    etiqueta: 'Viaje protegido',
-    titulo: 'Seguridad en cada recorrido',
+    estiloSlide: 'morado-hero',
+    imagen: ONBOARDING_IMAGENES.slide3,
+    titulo: 'Viaja con total confianza',
     descripcion:
-      'Sigue el trayecto en tiempo real, comparte tu ruta y viaja solo con conductores y teléfonos verificados.',
-    icono: 'escudo',
-    colorFondoIcono: colores.secundarioSuave,
-    colorAcento: colores.secundario,
+      'Conductores verificados y tarifa justa en cada recorrido.',
+    etiquetaBoton: 'Empezar',
   },
 ];
 
@@ -54,7 +52,7 @@ export default function PantallaInicialPasajero() {
   if (cargando) {
     return (
       <View style={styles.cargando}>
-        <ActivityIndicator size="large" color={colores.secundario} />
+        <ActivityIndicator size="large" color={colores.acento} />
       </View>
     );
   }
@@ -78,7 +76,7 @@ export default function PantallaInicialPasajero() {
 const styles = StyleSheet.create({
   cargando: {
     flex: 1,
-    backgroundColor: colores.superficie,
+    backgroundColor: colores.primario,
     alignItems: 'center',
     justifyContent: 'center',
   },

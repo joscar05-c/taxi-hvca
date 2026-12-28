@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import {
   FlatList,
+  Image,
   Platform,
   Pressable,
   StatusBar,
@@ -8,23 +9,37 @@ import {
   Text,
   View,
   useWindowDimensions,
+  type ImageSourcePropType,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
 
-import { Button } from './Button';
 import { Icono, type NombreIcono } from './Icono';
 import { LogoHaku } from './LogoHaku';
 import { colores, radios, sombras } from './theme';
 
+export const ONBOARDING_IMAGENES = {
+  slide1: require('../../assets/onboarding-1.jpg') as ImageSourcePropType,
+  slide2: require('../../assets/onboarding-2.jpg') as ImageSourcePropType,
+  slide3: require('../../assets/onboarding-3.jpg') as ImageSourcePropType,
+};
+
+export type EstiloSlideOnboarding =
+  | 'amarillo-hero'
+  | 'amarillo-sheet'
+  | 'morado-hero';
+
 export interface OnboardingSlide {
   id: string;
-  etiqueta: string;
+  estiloSlide?: EstiloSlideOnboarding;
+  imagen?: ImageSourcePropType;
+  etiqueta?: string;
   titulo: string;
   descripcion: string;
-  icono: NombreIcono;
-  colorFondoIcono: string;
-  colorAcento: string;
+  etiquetaBoton?: string;
+  icono?: NombreIcono;
+  colorFondoIcono?: string;
+  colorAcento?: string;
 }
 
 export interface OnboardingCarouselProps {
@@ -33,22 +48,27 @@ export interface OnboardingCarouselProps {
   onCompletar: (destino: 'login' | 'registro') => void | Promise<void>;
 }
 
+const BG_SLIDE_1 = '#FBCA0E';
+const BG_SLIDE_2 = '#FBCA16';
+const BG_SLIDE_3 = '#6B26D9';
+
 /**
- * Carrusel de bienvenida deslizable de 3 pasos con identidad Haku Ride e íconos Lucide.
+ * Carrusel de bienvenida Haku Ride con ilustraciones a pantalla completa y controles nativos
+ * fieles al diseño oficial (#FACC15 + #6D28D9 + #FFFFFF).
  */
 export function OnboardingCarousel({
   rol,
   slides,
   onCompletar,
 }: OnboardingCarouselProps) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const flatListRef = useRef<FlatList<OnboardingSlide>>(null);
   const [indiceActual, setIndiceActual] = useState(0);
   const [procesando, setProcesando] = useState(false);
 
-  const esUltimoSlide = slides.length === 0 || indiceActual >= slides.length - 1;
   const esConductor = rol === 'conductor';
-  const etiquetaRol = esConductor ? 'CONDUCTOR' : 'PASAJERO';
+  const topInset =
+    Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) + 12 : 54;
 
   async function manejarCompletar(destino: 'login' | 'registro') {
     if (procesando) return;
@@ -60,9 +80,9 @@ export function OnboardingCarousel({
     }
   }
 
-  function avanzarSlide() {
+  function avanzarSlide(desdeIndex: number) {
     if (slides.length === 0 || procesando) return;
-    const siguiente = Math.min(slides.length - 1, indiceActual + 1);
+    const siguiente = Math.min(slides.length - 1, desdeIndex + 1);
     flatListRef.current?.scrollToIndex({ index: siguiente, animated: true });
     setIndiceActual(siguiente);
   }
@@ -74,34 +94,40 @@ export function OnboardingCarousel({
     setIndiceActual(Math.max(0, Math.min(slides.length - 1, nuevoIndice)));
   }
 
-  return (
-    <View style={styles.contenedor}>
-      {/* Cabecera de marca Haku Ride y botón omitir */}
-      <View style={styles.cabecera}>
-        <LogoHaku
-          size={36}
-          variante={esConductor ? 'conductor' : 'inti'}
-          mostrarTexto
-          temaTexto="oscuro"
-          subtitulo={etiquetaRol}
-        />
-
-        {!esUltimoSlide ? (
-          <Pressable
-            onPress={() => void manejarCompletar('login')}
-            disabled={procesando}
-            hitSlop={10}
-            style={({ pressed }) => [styles.botonOmitir, pressed && styles.omitirPresionado]}
-            accessibilityRole="button"
-          >
-            <Text style={styles.textoOmitir}>Omitir</Text>
-          </Pressable>
-        ) : (
-          <View style={styles.espacioOmitir} />
-        )}
+  function renderPuntos(modo: 'amarillo' | 'blanco' | 'morado') {
+    return (
+      <View style={styles.puntosRow}>
+        {slides.map((s, idx) => {
+          const activo = idx === indiceActual;
+          const colorActivo =
+            modo === 'morado' ? colores.acento : colores.primario;
+          const colorInactivo =
+            modo === 'blanco'
+              ? '#D4D4D8'
+              : 'rgba(255, 255, 255, 0.55)';
+          return (
+            <View
+              key={s.id}
+              style={[
+                styles.punto,
+                activo
+                  ? [styles.puntoActivo, { backgroundColor: colorActivo }]
+                  : { backgroundColor: colorInactivo },
+              ]}
+            />
+          );
+        })}
       </View>
+    );
+  }
 
-      {/* Carrusel deslizable */}
+  return (
+    <View style={styles.raiz}>
+      <StatusBar
+        barStyle={indiceActual === 2 ? 'light-content' : 'dark-content'}
+        translucent
+        backgroundColor="transparent"
+      />
       <FlatList
         ref={flatListRef}
         data={slides}
@@ -116,231 +142,476 @@ export function OnboardingCarousel({
           index,
         })}
         onMomentumScrollEnd={alTerminarScroll}
-        renderItem={({ item }) => (
-          <View style={[styles.slideExterior, { width }]}>
-            <View style={styles.slideInterior}>
-              <View style={[styles.aroExterno, { borderColor: item.colorFondoIcono }]}>
-                <View
-                  style={[
-                    styles.circuloIcono,
-                    sombras.media,
-                    { backgroundColor: item.colorFondoIcono },
-                  ]}
-                >
-                  <Icono
-                    nombre={item.icono}
-                    size={54}
-                    color={item.colorAcento}
-                    strokeWidth={2}
-                  />
+        renderItem={({ item, index }) => {
+          const estilo: EstiloSlideOnboarding =
+            item.estiloSlide ??
+            (index === 0
+              ? 'amarillo-hero'
+              : index === 1
+                ? 'amarillo-sheet'
+                : 'morado-hero');
+          const esUltimo = index >= slides.length - 1;
+          const imagenSlide =
+            item.imagen ??
+            (index === 0
+              ? ONBOARDING_IMAGENES.slide1
+              : index === 1
+                ? ONBOARDING_IMAGENES.slide2
+                : ONBOARDING_IMAGENES.slide3);
+
+          /* ============== SLIDE 2: AMARILLO + TARJETA MAPA + SHEET BLANCO ============== */
+          if (estilo === 'amarillo-sheet') {
+            return (
+              <View style={[styles.slideFull, { width, backgroundColor: BG_SLIDE_2 }]}>
+                <View style={[styles.topBar, { paddingTop: topInset }]}>
+                  <View style={styles.marcaCompacta}>
+                    <LogoHaku size={34} />
+                    <Text style={styles.marcaTextoMorado}>
+                      {esConductor ? 'Haku Ride Conductor' : 'Haku Ride'}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => void manejarCompletar('login')}
+                    disabled={procesando}
+                    hitSlop={10}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.textoOmitirMorado}>Omitir</Text>
+                  </Pressable>
+                </View>
+
+                <View style={styles.zonaMapaCard}>
+                  <View style={[styles.cardMapaContenedor, sombras.media]}>
+                    <Image
+                      source={imagenSlide}
+                      style={styles.imagenMapaCard}
+                      resizeMode="cover"
+                    />
+                  </View>
+                </View>
+
+                <View style={[styles.sheetBlanco, sombras.fuerte]}>
+                  <Text style={styles.tituloMorado}>{item.titulo}</Text>
+                  <Text style={styles.descOscura}>{item.descripcion}</Text>
+
+                  {renderPuntos('blanco')}
+
+                  <Pressable
+                    onPress={() =>
+                      esUltimo
+                        ? void manejarCompletar('login')
+                        : avanzarSlide(index)
+                    }
+                    disabled={procesando}
+                    style={({ pressed }) => [
+                      styles.botonPillMorado,
+                      sombras.media,
+                      pressed && styles.botonPresionado,
+                    ]}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.textoPillBlanco}>
+                      {item.etiquetaBoton ?? 'Siguiente'}
+                    </Text>
+                    <Icono nombre="chevronDerecha" size={18} color="#FFFFFF" />
+                  </Pressable>
                 </View>
               </View>
+            );
+          }
 
-              <View
-                style={[
-                  styles.pildoraEtiqueta,
-                  {
-                    borderColor: item.colorAcento,
-                    backgroundColor: item.colorFondoIcono,
-                  },
-                ]}
-              >
-                <Text style={[styles.textoEtiqueta, { color: item.colorAcento }]}>
-                  {item.etiqueta}
-                </Text>
+          /* ============== SLIDE 3: MORADO HERO (#6D28D9 + ESCUDO + CTA AMARILLO) ============== */
+          if (estilo === 'morado-hero') {
+            return (
+              <View style={[styles.slideFull, { width, backgroundColor: BG_SLIDE_3 }]}>
+                <View style={[styles.topBar, { paddingTop: topInset }]}>
+                  <View style={styles.marcaCompacta}>
+                    <LogoHaku size={34} />
+                    <Text style={styles.marcaTextoBlanco}>
+                      {esConductor ? 'Haku Ride Conductor' : 'Haku Ride'}
+                    </Text>
+                  </View>
+                </View>
+
+                <View style={styles.zonaIlustracionHero}>
+                  <Image
+                    source={imagenSlide}
+                    style={[
+                      styles.imagenHero,
+                      { height: Math.min(height * 0.43, 350) },
+                    ]}
+                    resizeMode="contain"
+                  />
+                </View>
+
+                <View style={styles.zonaPieHero}>
+                  <Text style={styles.tituloAmarillo}>{item.titulo}</Text>
+                  <Text style={styles.descBlanca}>{item.descripcion}</Text>
+
+                  {renderPuntos('morado')}
+
+                  <Pressable
+                    onPress={() => void manejarCompletar('login')}
+                    disabled={procesando}
+                    style={({ pressed }) => [
+                      styles.botonPillAmarillo,
+                      sombras.media,
+                      pressed && styles.botonPresionado,
+                    ]}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.textoPillMorado}>
+                      {item.etiquetaBoton ?? 'Empezar'}
+                    </Text>
+                    <Icono
+                      nombre="flechaDerecha"
+                      size={18}
+                      color={colores.primario}
+                    />
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => void manejarCompletar('registro')}
+                    disabled={procesando}
+                    hitSlop={10}
+                    style={styles.enlaceRegistroWrap}
+                    accessibilityRole="button"
+                  >
+                    <Text style={styles.enlaceRegistroTexto}>
+                      ¿Nuevo en Haku Ride?{' '}
+                      <Text style={styles.enlaceRegistroDestaque}>Crear cuenta</Text>
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            );
+          }
+
+          /* ============== SLIDE 1: AMARILLO HERO (#FACC15 + LOGO + MONTAÑAS) ============== */
+          return (
+            <View style={[styles.slideFull, { width, backgroundColor: BG_SLIDE_1 }]}>
+              <View style={[styles.topBarSoloOmitir, { paddingTop: topInset }]}>
+                <Pressable
+                  onPress={() => void manejarCompletar('login')}
+                  disabled={procesando}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.textoOmitirMorado}>Omitir</Text>
+                </Pressable>
               </View>
 
-              <Text style={styles.titulo}>{item.titulo}</Text>
-              <Text style={styles.descripcion}>{item.descripcion}</Text>
+              <View style={styles.cabeceraLogoCentrado}>
+                <View style={sombras.media}>
+                  <LogoHaku size={86} />
+                </View>
+                <View style={styles.filaWordmarkHero}>
+                  <Text style={styles.wordmarkHaku}>HAKU</Text>
+                  <Text style={styles.wordmarkRide}>RIDE</Text>
+                </View>
+                {esConductor ? (
+                  <View style={styles.badgeConductorHero}>
+                    <Text style={styles.textoBadgeConductorHero}>CONDUCTOR</Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <View style={styles.zonaIlustracionSlide1}>
+                <Image
+                  source={imagenSlide}
+                  style={[
+                    styles.imagenSlide1,
+                    { height: Math.min(height * 0.34, 275) },
+                  ]}
+                  resizeMode="cover"
+                />
+              </View>
+
+              <View style={styles.zonaPieHero}>
+                <Text style={styles.tituloMoradoOscuro}>{item.titulo}</Text>
+                <Text style={styles.descOscuraHero}>{item.descripcion}</Text>
+
+                {renderPuntos('amarillo')}
+
+                <Pressable
+                  onPress={() =>
+                    esUltimo
+                      ? void manejarCompletar('login')
+                      : avanzarSlide(index)
+                  }
+                  disabled={procesando}
+                  style={({ pressed }) => [
+                    styles.botonPillMorado,
+                    sombras.media,
+                    pressed && styles.botonPresionado,
+                  ]}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.textoPillBlanco}>
+                    {item.etiquetaBoton ?? 'Siguiente'}
+                  </Text>
+                  <Icono nombre="chevronDerecha" size={18} color="#FFFFFF" />
+                </Pressable>
+              </View>
             </View>
-          </View>
-        )}
+          );
+        }}
       />
-
-      {/* Pie con paginación y acciones */}
-      <View style={styles.pie}>
-        <View style={styles.paginacionRow}>
-          <View style={styles.puntosRow}>
-            {slides.map((slide, index) => {
-              const activo = index === indiceActual;
-              return (
-                <View
-                  key={slide.id}
-                  style={[styles.punto, activo ? styles.puntoActivo : styles.puntoInactivo]}
-                />
-              );
-            })}
-          </View>
-          {slides.length > 0 ? (
-            <Text style={styles.contadorPasos}>
-              {indiceActual + 1} de {slides.length}
-            </Text>
-          ) : null}
-        </View>
-
-        <View style={styles.acciones}>
-          {esUltimoSlide ? (
-            <>
-              <Button
-                label="Iniciar sesión"
-                onPress={() => void manejarCompletar('login')}
-                cargando={procesando}
-                estilo={styles.botonCompleto}
-              />
-              <Button
-                label="Crear cuenta"
-                variante="oscuro"
-                onPress={() => void manejarCompletar('registro')}
-                deshabilitado={procesando}
-                estilo={styles.botonCompleto}
-              />
-            </>
-          ) : (
-            <Button
-              label="Siguiente"
-              icono={
-                <Icono
-                  nombre="flechaDerecha"
-                  size={18}
-                  color={colores.textoSobrePrimario}
-                />
-              }
-              onPress={avanzarSlide}
-              deshabilitado={procesando}
-              estilo={styles.botonCompleto}
-            />
-          )}
-        </View>
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  contenedor: {
+  raiz: {
     flex: 1,
-    backgroundColor: colores.superficie,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) + 14 : 52,
-    paddingBottom: 28,
+    backgroundColor: BG_SLIDE_1,
   },
-  cabecera: {
+  slideFull: {
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingVertical: 8,
+    paddingHorizontal: 22,
+    paddingBottom: 6,
   },
-  botonOmitir: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: radios.pill,
+  topBarSoloOmitir: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 22,
+    paddingBottom: 2,
   },
-  omitirPresionado: {
-    opacity: 0.6,
-  },
-  textoOmitir: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colores.textoSuave,
-  },
-  espacioOmitir: {
-    width: 48,
-    height: 24,
-  },
-  slideExterior: {
-    flex: 1,
+  marcaCompacta: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 10,
+  },
+  marcaTextoMorado: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: colores.primario,
+    letterSpacing: -0.3,
+  },
+  marcaTextoBlanco: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -0.3,
+  },
+  textoOmitirMorado: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colores.primario,
+  },
+  cabeceraLogoCentrado: {
+    alignItems: 'center',
+    paddingTop: 4,
     paddingHorizontal: 24,
   },
-  slideInterior: {
+  filaWordmarkHero: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 7,
+    marginTop: 12,
+  },
+  wordmarkHaku: {
+    fontSize: 30,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    color: colores.primario,
+    letterSpacing: 0.4,
+  },
+  wordmarkRide: {
+    fontSize: 30,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
+  },
+  badgeConductorHero: {
+    marginTop: 6,
+    backgroundColor: colores.primario,
+    borderRadius: radios.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 3,
+  },
+  textoBadgeConductorHero: {
+    color: colores.acento,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  zonaIlustracionSlide1: {
+    width: '100%',
+    justifyContent: 'center',
+    marginVertical: 4,
+  },
+  imagenSlide1: {
+    width: '100%',
+  },
+  zonaMapaCard: {
+    flex: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  cardMapaContenedor: {
     width: '100%',
     maxWidth: 420,
+    aspectRatio: 1.04,
+    borderRadius: 24,
+    overflow: 'hidden',
+    backgroundColor: '#FFFBEB',
+  },
+  imagenMapaCard: {
+    width: '100%',
+    height: '100%',
+  },
+  sheetBlanco: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingHorizontal: 26,
+    paddingTop: 26,
+    paddingBottom: 32,
     alignItems: 'center',
   },
-  aroExterno: {
-    width: 172,
-    height: 172,
-    borderRadius: 86,
-    borderWidth: 2,
+  zonaIlustracionHero: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 28,
-  },
-  circuloIcono: {
-    width: 136,
-    height: 136,
-    borderRadius: 68,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pildoraEtiqueta: {
-    borderWidth: 1,
-    borderRadius: radios.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-    marginBottom: 14,
-  },
-  textoEtiqueta: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-  },
-  titulo: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: colores.texto,
-    textAlign: 'center',
-    lineHeight: 32,
-    marginBottom: 12,
-    letterSpacing: -0.4,
-  },
-  descripcion: {
-    fontSize: 15,
-    color: colores.textoSecundario,
-    textAlign: 'center',
-    lineHeight: 23,
     paddingHorizontal: 6,
   },
-  pie: {
+  imagenHero: {
     width: '100%',
-    maxWidth: 468,
-    alignSelf: 'center',
-    paddingHorizontal: 24,
-    gap: 18,
   },
-  paginacionRow: {
-    flexDirection: 'row',
+  zonaPieHero: {
+    paddingHorizontal: 26,
+    paddingBottom: 32,
+    paddingTop: 8,
     alignItems: 'center',
-    justifyContent: 'space-between',
+  },
+  tituloMoradoOscuro: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#3B0764',
+    textAlign: 'center',
+    letterSpacing: -0.4,
+    marginBottom: 8,
+  },
+  tituloMorado: {
+    fontSize: 25,
+    fontWeight: '900',
+    color: colores.primario,
+    textAlign: 'center',
+    letterSpacing: -0.4,
+    marginBottom: 8,
+  },
+  tituloAmarillo: {
+    fontSize: 27,
+    fontWeight: '900',
+    color: colores.acento,
+    textAlign: 'center',
+    lineHeight: 33,
+    letterSpacing: -0.4,
+    marginBottom: 10,
+  },
+  descOscuraHero: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#27272A',
+    textAlign: 'center',
+    lineHeight: 22,
+    maxWidth: 320,
+    marginBottom: 18,
+  },
+  descOscura: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: colores.textoSecundario,
+    textAlign: 'center',
+    lineHeight: 22,
+    maxWidth: 320,
+    marginBottom: 18,
+  },
+  descBlanca: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.92)',
+    textAlign: 'center',
+    lineHeight: 22,
+    maxWidth: 320,
+    marginBottom: 18,
   },
   puntosRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
+    marginBottom: 20,
   },
   punto: {
+    width: 8,
     height: 8,
-    borderRadius: 999,
+    borderRadius: 4,
   },
   puntoActivo: {
-    width: 28,
-    backgroundColor: colores.secundario,
+    width: 24,
+    height: 8,
+    borderRadius: 4,
   },
-  puntoInactivo: {
-    width: 8,
-    backgroundColor: colores.borde,
-  },
-  contadorPasos: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colores.textoSuave,
-  },
-  acciones: {
-    gap: 10,
-  },
-  botonCompleto: {
+  botonPillMorado: {
     width: '100%',
+    maxWidth: 360,
+    backgroundColor: colores.primario,
+    borderRadius: radios.pill,
+    paddingVertical: 15,
+    paddingHorizontal: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  botonPillAmarillo: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: colores.acento,
+    borderRadius: radios.pill,
+    paddingVertical: 15,
+    paddingHorizontal: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  botonPresionado: {
+    opacity: 0.9,
+    transform: [{ scale: 0.985 }],
+  },
+  textoPillBlanco: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  textoPillMorado: {
+    color: colores.primario,
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  enlaceRegistroWrap: {
+    marginTop: 14,
+    paddingVertical: 4,
+  },
+  enlaceRegistroTexto: {
+    color: 'rgba(255, 255, 255, 0.85)',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  enlaceRegistroDestaque: {
+    color: colores.acento,
+    fontWeight: '800',
   },
 });

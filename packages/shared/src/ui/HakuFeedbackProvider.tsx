@@ -97,10 +97,10 @@ const CONFIG_TIPO: Record<
 > = {
   exito: {
     icono: 'checkCirculo',
-    acento: colores.acento,
-    fondoIconoToast: 'rgba(0, 194, 168, 0.18)',
-    fondoIconoDialog: colores.acentoSuave,
-    colorIconoDialog: colores.acentoOscuro,
+    acento: '#4ADE80',
+    fondoIconoToast: 'rgba(74, 222, 128, 0.18)',
+    fondoIconoDialog: colores.exitoSuave,
+    colorIconoDialog: colores.exitoOscuro,
   },
   error: {
     icono: 'error',
@@ -111,17 +111,17 @@ const CONFIG_TIPO: Record<
   },
   advertencia: {
     icono: 'alerta',
-    acento: colores.primario,
-    fondoIconoToast: 'rgba(255, 184, 0, 0.2)',
-    fondoIconoDialog: colores.primarioSuave,
+    acento: colores.acento,
+    fondoIconoToast: 'rgba(250, 204, 21, 0.22)',
+    fondoIconoDialog: colores.acentoSuave,
     colorIconoDialog: colores.advertenciaOscuro,
   },
   info: {
     icono: 'campana',
     acento: colores.acento,
-    fondoIconoToast: 'rgba(0, 194, 168, 0.18)',
-    fondoIconoDialog: colores.secundarioSuave,
-    colorIconoDialog: colores.secundario,
+    fondoIconoToast: 'rgba(250, 204, 21, 0.2)',
+    fondoIconoDialog: colores.primarioSuave,
+    colorIconoDialog: colores.primario,
   },
 };
 
@@ -492,11 +492,11 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 460,
     flexDirection: 'row',
-    backgroundColor: colores.secundario,
+    backgroundColor: colores.secundarioOscuro,
     borderRadius: radios.lg,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: 'rgba(250, 204, 21, 0.22)',
   },
   barraLateralToast: {
     width: 4,
@@ -537,7 +537,7 @@ const styles = StyleSheet.create({
   },
   backdropDialog: {
     flex: 1,
-    backgroundColor: 'rgba(9, 26, 21, 0.62)',
+    backgroundColor: 'rgba(30, 8, 69, 0.62)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 22,

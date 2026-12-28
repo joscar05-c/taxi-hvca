@@ -242,7 +242,7 @@ export default function PantallaPerfilConductor() {
                 <Icono
                   nombre="estrella"
                   size={16}
-                  color={colores.primario}
+                  color={colores.acento}
                   relleno
                 />
                 <Text style={styles.valorMetrica}>
@@ -258,7 +258,7 @@ export default function PantallaPerfilConductor() {
                     styles.puntoEstado,
                     {
                       backgroundColor: perfil?.esta_conectado
-                        ? colores.acento
+                        ? colores.exito
                         : colores.textoSuave,
                     },
                   ]}
@@ -268,7 +268,7 @@ export default function PantallaPerfilConductor() {
                     styles.valorMetrica,
                     {
                       color: perfil?.esta_conectado
-                        ? colores.acentoOscuro
+                        ? colores.exitoOscuro
                         : colores.textoSuave,
                     },
                   ]}
@@ -432,7 +432,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: colores.secundario,
+    backgroundColor: colores.primario,
     borderWidth: 2,
     borderColor: colores.acento,
     alignItems: 'center',
@@ -457,17 +457,17 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   badgeRol: {
-    backgroundColor: colores.acentoSuave,
+    backgroundColor: colores.primarioSuave,
     alignSelf: 'flex-start',
     paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: radios.sm - 2,
     marginTop: 6,
     borderWidth: 1,
-    borderColor: colores.acentoBorde,
+    borderColor: colores.primarioBorde,
   },
   textoBadgeRol: {
-    color: colores.acentoOscuro,
+    color: colores.primario,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.4,
@@ -549,8 +549,8 @@ const styles = StyleSheet.create({
     borderColor: colores.primarioBorde,
   },
   badgeDocsRevision: {
-    backgroundColor: colores.acentoSuave,
-    borderColor: colores.acentoBorde,
+    backgroundColor: colores.primarioSuave,
+    borderColor: colores.primarioBorde,
   },
   badgeDocsRechazado: {
     backgroundColor: colores.peligroSuave,
@@ -567,7 +567,7 @@ const styles = StyleSheet.create({
     color: colores.advertenciaOscuro,
   },
   textoBadgeDocsRevision: {
-    color: colores.acentoOscuro,
+    color: colores.primario,
   },
   textoBadgeDocsRechazado: {
     color: colores.peligroOscuro,
@@ -586,8 +586,8 @@ const styles = StyleSheet.create({
     borderColor: colores.advertenciaBorde,
   },
   avisoDocsRevision: {
-    backgroundColor: colores.acentoSuave,
-    borderColor: colores.acentoBorde,
+    backgroundColor: colores.primarioSuave,
+    borderColor: colores.primarioBorde,
   },
   avisoDocsRechazado: {
     backgroundColor: colores.peligroSuave,
@@ -602,7 +602,7 @@ const styles = StyleSheet.create({
     color: colores.advertenciaOscuro,
   },
   textoAvisoDocsRevision: {
-    color: colores.acentoOscuro,
+    color: colores.primario,
   },
   textoAvisoDocsRechazado: {
     color: colores.peligroOscuro,

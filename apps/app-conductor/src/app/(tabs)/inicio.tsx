@@ -1074,7 +1074,7 @@ export default function PantallaInicio() {
                       longitude: viajeActivo.destino_lng,
                     },
                   ]}
-                  strokeColor={colores.acento}
+                  strokeColor={colores.primario}
                   strokeWidth={4}
                 />
                 {ubicacionConductor &&
@@ -1349,7 +1349,7 @@ export default function PantallaInicio() {
                       setPosicionSimulada(null);
                     }
                   }}
-                  trackColor={{ false: '#D1D5DB', true: colores.acento }}
+                  trackColor={{ false: '#D1D5DB', true: colores.primario }}
                   thumbColor={simularHuancavelica ? '#ffffff' : '#f4f3f4'}
                 />
               </View>
@@ -1432,7 +1432,7 @@ export default function PantallaInicio() {
                     <Icono
                       nombre="estrella"
                       size={30}
-                      color={n <= estrellasPasajero ? colores.primario : colores.borde}
+                      color={n <= estrellasPasajero ? colores.acento : colores.borde}
                       relleno={n <= estrellasPasajero}
                     />
                   </Pressable>
@@ -1541,7 +1541,7 @@ export default function PantallaInicio() {
 
               {distanciaObjetivoViaje ? (
                 <View style={styles.bannerDistanciaViaje}>
-                  <Icono nombre="mapa" size={15} color={colores.acentoOscuro} />
+                  <Icono nombre="mapa" size={15} color={colores.primario} />
                   <Text style={styles.textoDistanciaViaje}>
                     A ~{distanciaObjetivoViaje.minutos} min (
                     {distanciaObjetivoViaje.km < 1
@@ -1592,7 +1592,7 @@ export default function PantallaInicio() {
                         <Icono
                           nombre="estrella"
                           size={12}
-                          color={colores.primario}
+                          color={colores.acento}
                           relleno
                         />
                         <Text style={styles.ratingPasajero}>
@@ -1914,25 +1914,25 @@ const styles = StyleSheet.create({
     color: colores.texto,
   },
   pillGanancias: {
-    backgroundColor: colores.secundario,
+    backgroundColor: colores.primario,
     borderRadius: radios.lg,
     paddingHorizontal: 12,
     paddingVertical: 7,
     alignItems: 'center',
     minWidth: 82,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 184, 0, 0.35)',
+    borderWidth: 1.5,
+    borderColor: colores.acento,
   },
   etiquetaGanancias: {
     fontSize: 9,
     fontWeight: '800',
-    color: colores.primario,
+    color: colores.acento,
     letterSpacing: 0.6,
   },
   valorGanancias: {
     fontSize: 14,
     fontWeight: '800',
-    color: colores.fondo,
+    color: '#FFFFFF',
   },
   hudInferior: {
     position: 'absolute',
@@ -1956,8 +1956,8 @@ const styles = StyleSheet.create({
     borderColor: colores.borde,
   },
   chipModoDemoActivo: {
-    backgroundColor: colores.acentoSuave,
-    borderColor: colores.acentoBorde,
+    backgroundColor: colores.primarioSuave,
+    borderColor: colores.primarioBorde,
   },
   puntoDemo: {
     width: 7,
@@ -1970,7 +1970,7 @@ const styles = StyleSheet.create({
     color: colores.textoSecundario,
   },
   textoModoDemoActivo: {
-    color: colores.acentoOscuro,
+    color: colores.primario,
   },
   filaControlesMapa: {
     flexDirection: 'row',
@@ -2142,8 +2142,8 @@ const styles = StyleSheet.create({
     borderColor: colores.borde,
   },
   chipPuntoActivo: {
-    backgroundColor: colores.secundario,
-    borderColor: colores.secundario,
+    backgroundColor: colores.primario,
+    borderColor: colores.primario,
   },
   textoChip: {
     fontSize: 12,
@@ -2151,7 +2151,7 @@ const styles = StyleSheet.create({
     color: colores.textoSecundario,
   },
   textoChipActivo: {
-    color: colores.primario,
+    color: '#FFFFFF',
     fontWeight: '700',
   },
   botonSimularMovimiento: {
@@ -2159,19 +2159,19 @@ const styles = StyleSheet.create({
     borderRadius: radios.md,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    backgroundColor: colores.acentoSuave,
+    backgroundColor: colores.primarioSuave,
     borderWidth: 1,
-    borderColor: colores.acentoBorde,
+    borderColor: colores.primarioBorde,
     alignItems: 'center',
   },
   botonSimularMovimientoActivo: {
-    backgroundColor: colores.secundario,
-    borderColor: colores.secundario,
+    backgroundColor: colores.primario,
+    borderColor: colores.primario,
   },
   textoSimularMovimiento: {
     fontSize: 13,
     fontWeight: '700',
-    color: colores.acentoOscuro,
+    color: colores.primario,
   },
   textoSimularMovimientoActivo: {
     color: colores.fondo,
@@ -2204,7 +2204,7 @@ const styles = StyleSheet.create({
     backgroundColor: colores.borde,
   },
   lineaPasoActiva: {
-    backgroundColor: colores.acento,
+    backgroundColor: colores.primario,
   },
   lineaPasoEspaciador: {
     flex: 1,
@@ -2221,11 +2221,11 @@ const styles = StyleSheet.create({
   },
   nodoPasoActivo: {
     backgroundColor: colores.primario,
-    borderColor: colores.secundario,
+    borderColor: colores.primario,
   },
   nodoPasoCompletado: {
-    backgroundColor: colores.acento,
-    borderColor: colores.acento,
+    backgroundColor: colores.exito,
+    borderColor: colores.exito,
   },
   numeroPaso: {
     fontSize: 11,
@@ -2233,7 +2233,7 @@ const styles = StyleSheet.create({
     color: colores.textoSuave,
   },
   numeroPasoActivo: {
-    color: colores.secundario,
+    color: '#FFFFFF',
   },
   labelPaso: {
     fontSize: 11,
@@ -2280,9 +2280,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: colores.acentoSuave,
+    backgroundColor: colores.primarioSuave,
     borderWidth: 1,
-    borderColor: colores.acentoBorde,
+    borderColor: colores.primarioBorde,
     borderRadius: radios.md,
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -2291,7 +2291,7 @@ const styles = StyleSheet.create({
   textoDistanciaViaje: {
     fontSize: 12,
     fontWeight: '700',
-    color: colores.acentoOscuro,
+    color: colores.primario,
   },
   cajaRutaViaje: {
     backgroundColor: colores.superficie,
@@ -2316,14 +2316,14 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colores.secundario,
+    backgroundColor: colores.primario,
     borderWidth: 1.5,
-    borderColor: colores.primario,
+    borderColor: colores.acento,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textoAvatarPasajero: {
-    color: colores.primario,
+    color: colores.acento,
     fontSize: 14,
     fontWeight: '800',
   },
@@ -2437,7 +2437,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   pillContadorRadar: {
-    backgroundColor: colores.secundario,
+    backgroundColor: colores.primario,
     borderRadius: radios.pill,
     minWidth: 24,
     height: 24,
@@ -2446,7 +2446,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   textoContadorRadar: {
-    color: colores.primario,
+    color: colores.acento,
     fontSize: 12,
     fontWeight: '800',
   },
@@ -2595,7 +2595,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colores.fondo,
     borderWidth: 1.5,
-    borderColor: colores.acento,
+    borderColor: colores.primario,
     borderRadius: radios.sm + 2,
     paddingHorizontal: 10,
     height: 38,

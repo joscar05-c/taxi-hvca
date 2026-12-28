@@ -15,17 +15,17 @@ export default function RootLayout() {
   useAuthInit('pasajero');
   const { isInitialized } = useAuthStore();
 
-  // Splash de marca Haku Ride en Verde Ande Oscuro (#0F2922)
+  // Splash oficial Haku Ride: fondo #6D28D9 + marca en #FACC15 + detalles en #FFFFFF
   if (!isInitialized) {
     return (
       <View style={styles.splash}>
         <StatusBar style="light" />
         <View style={[styles.emblemaWrap, sombras.fuerte]}>
-          <LogoHaku size={84} variante="inti" />
+          <LogoHaku size={92} />
         </View>
         <View style={styles.filaMarca}>
-          <Text style={styles.marcaHaku}>Haku</Text>
-          <Text style={styles.marcaRide}>Ride</Text>
+          <Text style={styles.marcaHaku}>HAKU</Text>
+          <Text style={styles.marcaRide}>RIDE</Text>
         </View>
         <Text style={styles.submarca}>Huancavelica · Pasajero</Text>
         <ActivityIndicator
@@ -55,7 +55,7 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   splash: {
     flex: 1,
-    backgroundColor: colores.secundario,
+    backgroundColor: colores.primario,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -65,25 +65,27 @@ const styles = StyleSheet.create({
   filaMarca: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 5,
+    gap: 6,
   },
   marcaHaku: {
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: -0.6,
+    fontStyle: 'italic',
+    color: colores.acento,
+    letterSpacing: 0.4,
   },
   marcaRide: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: colores.primario,
-    letterSpacing: -0.5,
+    fontSize: 30,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    color: '#FFFFFF',
+    letterSpacing: 0.4,
   },
   submarca: {
     fontSize: 13,
     fontWeight: '600',
-    color: colores.acento,
-    marginTop: 4,
+    color: 'rgba(255, 255, 255, 0.85)',
+    marginTop: 5,
     letterSpacing: 0.4,
   },
   spinner: {

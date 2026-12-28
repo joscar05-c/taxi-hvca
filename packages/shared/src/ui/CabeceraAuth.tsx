@@ -19,10 +19,7 @@ export function CabeceraAuth({ rol, titulo, subtitulo }: CabeceraAuthProps) {
     <View style={styles.contenedor}>
       <View style={styles.filaMarca}>
         <View style={sombras.suave}>
-          <LogoHaku
-            size={48}
-            variante={esConductor ? 'conductor' : 'inti'}
-          />
+          <LogoHaku size={50} />
         </View>
         <View>
           <View style={styles.filaNombre}>
@@ -69,15 +66,15 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   marcaHaku: {
-    fontSize: 21,
+    fontSize: 22,
     fontWeight: '900',
-    color: colores.secundario,
+    color: colores.primario,
     letterSpacing: -0.5,
   },
   marcaRide: {
-    fontSize: 21,
-    fontWeight: '700',
-    color: colores.acentoOscuro,
+    fontSize: 22,
+    fontWeight: '800',
+    color: colores.texto,
     letterSpacing: -0.4,
   },
   badgeRol: {
@@ -102,10 +99,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   textoPasajero: {
-    color: colores.secundario,
+    color: colores.primario,
   },
   textoConductor: {
-    color: colores.acentoOscuro,
+    color: colores.texto,
   },
   titulo: {
     fontSize: 26,

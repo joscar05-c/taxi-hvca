@@ -108,8 +108,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pildoraActiva: {
-    backgroundColor: colores.acentoSuave,
+    backgroundColor: colores.primarioSuave,
     borderWidth: 1,
-    borderColor: colores.acentoBorde,
+    borderColor: colores.primarioBorde,
   },
 });

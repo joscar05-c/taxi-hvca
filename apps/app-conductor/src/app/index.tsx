@@ -2,6 +2,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 
 import {
+  ONBOARDING_IMAGENES,
   OnboardingCarousel,
   colores,
   useAuthStore,
@@ -11,34 +12,31 @@ import {
 
 const SLIDES_CONDUCTOR: OnboardingSlide[] = [
   {
+    id: 'conductor-inicio',
+    estiloSlide: 'amarillo-hero',
+    imagen: ONBOARDING_IMAGENES.slide1,
+    titulo: 'Genera ingresos en Huancavelica',
+    descripcion:
+      'Conéctate cuando tú decidas y recibe carreras cerca de tu ubicación.',
+    etiquetaBoton: 'Siguiente',
+  },
+  {
     id: 'conductor-radar',
-    etiqueta: 'Radar en vivo',
-    titulo: 'Conéctate cuando tú decidas',
+    estiloSlide: 'amarillo-sheet',
+    imagen: ONBOARDING_IMAGENES.slide2,
+    titulo: 'Solicitudes en tiempo real',
     descripcion:
-      'Activa tu estado disponible en Haku Ride Conductor y recibe solicitudes de pasajeros en toda Huancavelica.',
-    icono: 'brujula',
-    colorFondoIcono: colores.acentoSuave,
-    colorAcento: colores.acentoOscuro,
+      'Revisa origen, destino y tarifa antes de aceptar o enviar tu oferta.',
+    etiquetaBoton: 'Siguiente',
   },
   {
-    id: 'conductor-ofertas',
-    etiqueta: 'Control total',
-    titulo: 'Envía tu oferta al instante',
+    id: 'conductor-seguridad',
+    estiloSlide: 'morado-hero',
+    imagen: ONBOARDING_IMAGENES.slide3,
+    titulo: 'Conduce con total confianza',
     descripcion:
-      'Revisa origen, destino y tarifa sugerida antes de aceptar o enviar tu contraoferta con total claridad.',
-    icono: 'rayo',
-    colorFondoIcono: colores.primarioSuave,
-    colorAcento: colores.secundario,
-  },
-  {
-    id: 'conductor-documentos',
-    etiqueta: 'Confianza',
-    titulo: 'Perfil y documentos en regla',
-    descripcion:
-      'Valida tu celular y registra tu vehículo, DNI, brevete y SOAT para brindar seguridad y concretar más carreras.',
-    icono: 'credencial',
-    colorFondoIcono: colores.secundarioSuave,
-    colorAcento: colores.secundario,
+      'Pasajeros con teléfono verificado y tarifas claras en cada viaje.',
+    etiquetaBoton: 'Empezar',
   },
 ];
 
@@ -54,7 +52,7 @@ export default function PantallaInicialConductor() {
   if (cargando) {
     return (
       <View style={styles.cargando}>
-        <ActivityIndicator size="large" color={colores.secundario} />
+        <ActivityIndicator size="large" color={colores.acento} />
       </View>
     );
   }
@@ -78,7 +76,7 @@ export default function PantallaInicialConductor() {
 const styles = StyleSheet.create({
   cargando: {
     flex: 1,
-    backgroundColor: colores.superficie,
+    backgroundColor: colores.primario,
     alignItems: 'center',
     justifyContent: 'center',
   },

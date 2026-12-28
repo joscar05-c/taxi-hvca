@@ -37,7 +37,7 @@ const CONFIG_DESTINO = {
 };
 
 /**
- * Tarjeta puente entre Haku Ride Pasajero y Haku Ride Conductor con estética oficial y diálogo propio.
+ * Tarjeta puente entre Haku Ride Pasajero y Haku Ride Conductor con paleta #6D28D9 + #FACC15.
  */
 export function TarjetaCambioApp({ destino, urlTienda }: TarjetaCambioAppProps) {
   const dialog = useDialog();
@@ -109,7 +109,7 @@ export function TarjetaCambioApp({ destino, urlTienda }: TarjetaCambioAppProps) 
           <Icono
             nombre={cfg.icono}
             size={22}
-            color={haciaConductor ? colores.acento : colores.secundario}
+            color={haciaConductor ? colores.acento : colores.primario}
             activo
           />
         </View>
@@ -152,7 +152,7 @@ export function TarjetaCambioApp({ destino, urlTienda }: TarjetaCambioAppProps) 
         <Icono
           nombre="flechaDerecha"
           size={16}
-          color={haciaConductor ? '#FFFFFF' : colores.secundario}
+          color={haciaConductor ? '#FFFFFF' : colores.texto}
         />
       </View>
     </Pressable>
@@ -169,10 +169,10 @@ const styles = StyleSheet.create({
     backgroundColor: colores.fondo,
   },
   cardConductor: {
-    borderColor: colores.secundarioBorde,
+    borderColor: colores.primarioBorde,
   },
   cardPasajero: {
-    borderColor: colores.primarioBorde,
+    borderColor: colores.acentoBorde,
   },
   presionado: {
     opacity: 0.92,
@@ -191,10 +191,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emblemaConductor: {
-    backgroundColor: colores.secundario,
+    backgroundColor: colores.primario,
   },
   emblemaPasajero: {
-    backgroundColor: colores.primario,
+    backgroundColor: colores.acento,
   },
   contenido: {
     flex: 1,
@@ -208,12 +208,12 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   badgeConductor: {
-    backgroundColor: colores.acentoSuave,
-    borderColor: colores.acentoBorde,
-  },
-  badgePasajero: {
     backgroundColor: colores.primarioSuave,
     borderColor: colores.primarioBorde,
+  },
+  badgePasajero: {
+    backgroundColor: colores.acentoSuave,
+    borderColor: colores.acentoBorde,
   },
   textoBadge: {
     fontSize: 10,
@@ -221,10 +221,10 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   textoBadgeConductor: {
-    color: colores.acentoOscuro,
+    color: colores.primario,
   },
   textoBadgePasajero: {
-    color: colores.secundario,
+    color: colores.texto,
   },
   titulo: {
     fontSize: 15,
@@ -248,10 +248,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   barraCtaConductor: {
-    backgroundColor: colores.secundario,
+    backgroundColor: colores.primario,
   },
   barraCtaPasajero: {
-    backgroundColor: colores.primario,
+    backgroundColor: colores.acento,
   },
   textoCta: {
     fontSize: 13,
@@ -261,6 +261,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   textoCtaPasajero: {
-    color: colores.secundario,
+    color: colores.texto,
   },
 });
