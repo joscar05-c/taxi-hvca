@@ -56,21 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let activo = true;
     let unsubPerfil: (() => void) | null = null;
     let cleanupFocusListeners: (() => void) | null = null;
-
-    // Captura el resultado si el usuario volvió de un flujo `signInWithRedirect`
-    void getRedirectResult(auth).catch((err: unknown) => {
-      if (!activo) return;
-      console.error('Error al completar redirección de Google:', err);
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code ?? '')
-          : '';
-      if (code === 'auth/unauthorized-domain') {
-        setError('Este dominio no está autorizado en Firebase Auth para iniciar sesión con Google.');
-      } else if (code !== 'auth/popup-closed-by-user') {
-        setError('No se pudo completar el inicio de sesión con Google. Intenta permitir ventanas emergentes o vuelve a intentarlo.');
-      }
-    });
+    let redirectPendiente = true;
 
     function limpiarSuscripcionesUsuario() {
       if (unsubPerfil) {
@@ -83,6 +69,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
+    // Captura el resultado si el usuario volvió de un flujo `signInWithRedirect`
+    void getRedirectResult(auth)
+      .catch((err: unknown) => {
+        if (!activo) return;
+        console.error('Error al completar redirección de Google:', err);
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code ?? '')
+            : '';
+        if (code === 'auth/unauthorized-domain') {
+          setError(
+            'Este dominio no está autorizado en Firebase Auth para iniciar sesión con Google.',
+          );
+        } else if (code !== 'auth/popup-closed-by-user') {
+          setError(
+            'No se pudo completar el inicio de sesión con Google. Verifica tu conexión o vuelve a intentarlo.',
+          );
+        }
+      })
+      .finally(() => {
+        redirectPendiente = false;
+        if (activo && !auth.currentUser) {
+          setLoading(false);
+        }
+      });
+
     const unsubscribeAuth = onAuthStateChanged(auth, async (fbUser) => {
       if (!activo) return;
       limpiarSuscripcionesUsuario();
@@ -92,7 +104,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!fbUser) {
         setUser(null);
         setProfile(null);
-        setLoading(false);
+        if (!redirectPendiente) {
+          setLoading(false);
+        }
         return;
       }
 
