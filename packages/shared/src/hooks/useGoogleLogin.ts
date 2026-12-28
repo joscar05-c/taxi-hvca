@@ -11,6 +11,7 @@ import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import type { Profile } from '../domain/types';
 import { authRepository } from '../data/auth.repository';
 import { auth } from '../data/firebaseClient';
+import { traducirErrorFirebaseAuth } from '../utils/validation';
 
 export interface UseGoogleLoginResult {
   iniciarConGoogle: () => Promise<void>;
@@ -134,9 +135,7 @@ export function useGoogleLogin(rol: Profile['rol'] = 'pasajero'): UseGoogleLogin
         }
       }
 
-      setError(
-        e instanceof Error ? e.message : 'Error al iniciar sesión con Google.',
-      );
+      setError(traducirErrorFirebaseAuth(e, 'general'));
     } finally {
       setCargando(false);
     }

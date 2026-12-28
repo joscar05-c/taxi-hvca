@@ -10,6 +10,7 @@ import {
   type User,
 } from 'firebase/auth';
 import {
+  deleteDoc,
   doc,
   getDoc,
   onSnapshot,
@@ -18,59 +19,122 @@ import {
 } from 'firebase/firestore';
 
 import type { Profile, RiderStatus } from '../domain/types';
+import {
+  crearErrorConCodigo,
+  extraerCodigoErrorFirebase,
+  normalizarTelefonoPeruE164,
+  traducirErrorFirebaseAuth,
+  validarCodigoOtp,
+  validarContrasenaLogin,
+  validarContrasenaRegistro,
+  validarDniPeruano,
+  validarDocumentosConductor,
+  validarEmail,
+  validarNombreCompleto,
+} from '../utils/validation';
 import { auth, db } from './firebaseClient';
 import { iniciarVerificacionTelefonoNativa } from './phoneAuth';
 
 const COLECCION_PERFILES = 'perfiles';
+const COLECCION_TELEFONOS = 'telefonos_registrados';
+const COLECCION_DNIS = 'dnis_registrados';
 
-/**
- * Valida un número celular peruano (9 dígitos iniciando en 9, con o sin prefijo +51)
- * y lo devuelve normalizado en formato E.164 estricto (`+519XXXXXXXX`).
- */
-export function normalizarTelefonoPeruE164(numeroTelefono: string): string {
-  const telLimpio = numeroTelefono.trim().replace(/[\s\-()]+/g, '');
-  if (!/^(?:\+?51)?9\d{8}$/.test(telLimpio)) {
-    throw new Error(
-      'Ingresa un número de celular peruano válido (9 dígitos comenzando con 9).',
-    );
+export { normalizarTelefonoPeruE164 };
+
+function extraerTelefonoE164Seguro(valor?: string | null): string | null {
+  if (!valor || !valor.trim()) return null;
+  try {
+    return normalizarTelefonoPeruE164(valor);
+  } catch {
+    return null;
   }
-  const soloDigitos = telLimpio.replace(/^\+?51/, '');
-  return `+51${soloDigitos}`;
 }
 
-function traducirErrorPhoneAuth(error: unknown): string {
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: unknown }).code ?? '')
-      : '';
+async function reclamarTelefonoEnIndice(
+  uid: string,
+  telefonoE164: string,
+  telefonoAnterior?: string | null,
+): Promise<void> {
+  const ahora = new Date().toISOString();
+  const refNuevo = doc(db, COLECCION_TELEFONOS, telefonoE164);
+  const existente = await getDoc(refNuevo);
 
-  switch (code) {
-    case 'auth/invalid-verification-code':
-      return 'El código SMS ingresado es incorrecto. Verifica e inténtalo nuevamente.';
-    case 'auth/code-expired':
-    case 'auth/session-expired':
-      return 'El código SMS ha expirado. Solicita un nuevo código.';
-    case 'auth/credential-already-in-use':
-      return 'Este número de celular ya está vinculado a otra cuenta.';
-    case 'auth/requires-recent-login':
-      return 'Por seguridad, cierra sesión y vuelve a iniciar sesión antes de cambiar tu número.';
-    case 'auth/too-many-requests':
-      return 'Demasiados intentos realizados. Espera unos minutos antes de volver a intentarlo.';
-    case 'auth/invalid-phone-number':
-      return 'El número de celular ingresado no es válido.';
-    case 'auth/missing-client-identifier':
-    case 'auth/app-not-authorized':
-      return 'La app Android no está autorizada para Phone Auth. Verifica las huellas SHA-1/SHA-256 en Firebase Console.';
-    case 'auth/quota-exceeded':
-      return 'Se agotó la cuota diaria de envío de SMS en Firebase. Inténtalo más tarde.';
-    case 'auth/captcha-check-failed':
-      return 'No se pudo completar la verificación de seguridad de Google Play Services.';
-    case 'auth/network-request-failed':
-      return 'Sin conexión a internet para enviar o validar el código SMS.';
-    default:
-      return error instanceof Error
-        ? error.message
-        : 'No se pudo validar el código SMS.';
+  if (existente.exists()) {
+    const ownerUid = String(existente.data()?.uid ?? '');
+    if (ownerUid && ownerUid !== uid) {
+      throw crearErrorConCodigo(
+        'auth/telefono-ya-registrado',
+        'Este número de celular ya está registrado en otra cuenta. Inicia sesión con esa cuenta o utiliza otro número.',
+      );
+    }
+    await setDoc(refNuevo, {
+      uid,
+      created_at: String(existente.data()?.created_at ?? ahora),
+      updated_at: ahora,
+    });
+  } else {
+    await setDoc(refNuevo, {
+      uid,
+      created_at: ahora,
+      updated_at: ahora,
+    });
+  }
+
+  const anteriorNormalizado = extraerTelefonoE164Seguro(telefonoAnterior);
+  if (anteriorNormalizado && anteriorNormalizado !== telefonoE164) {
+    try {
+      const refAnterior = doc(db, COLECCION_TELEFONOS, anteriorNormalizado);
+      const snapAnterior = await getDoc(refAnterior);
+      if (snapAnterior.exists() && snapAnterior.data()?.uid === uid) {
+        await deleteDoc(refAnterior);
+      }
+    } catch {
+      // Mejor esfuerzo: no bloquear si el registro anterior ya no existía o pertenecía a otro usuario
+    }
+  }
+}
+
+async function reclamarDniEnIndice(
+  uid: string,
+  dniLimpio: string,
+  dniAnterior?: string | null,
+): Promise<void> {
+  const ahora = new Date().toISOString();
+  const refNuevo = doc(db, COLECCION_DNIS, dniLimpio);
+  const existente = await getDoc(refNuevo);
+
+  if (existente.exists()) {
+    const ownerUid = String(existente.data()?.uid ?? '');
+    if (ownerUid && ownerUid !== uid) {
+      throw crearErrorConCodigo(
+        'validation/dni-ya-registrado',
+        'Este número de DNI ya está registrado en otra cuenta de conductor.',
+      );
+    }
+    await setDoc(refNuevo, {
+      uid,
+      created_at: String(existente.data()?.created_at ?? ahora),
+      updated_at: ahora,
+    });
+  } else {
+    await setDoc(refNuevo, {
+      uid,
+      created_at: ahora,
+      updated_at: ahora,
+    });
+  }
+
+  const anteriorLimpio = dniAnterior?.trim() ?? '';
+  if (anteriorLimpio && anteriorLimpio !== dniLimpio && /^\d{8}$/.test(anteriorLimpio)) {
+    try {
+      const refAnterior = doc(db, COLECCION_DNIS, anteriorLimpio);
+      const snapAnterior = await getDoc(refAnterior);
+      if (snapAnterior.exists() && snapAnterior.data()?.uid === uid) {
+        await deleteDoc(refAnterior);
+      }
+    } catch {
+      // Mejor esfuerzo
+    }
   }
 }
 
@@ -93,17 +157,31 @@ export const authRepository = {
     rol: Profile['rol'];
     vehiculo?: string | null;
   }): Promise<{ user: User; perfil: Profile }> {
-    const cred = await createUserWithEmailAndPassword(
-      auth,
-      datos.email,
-      datos.password,
-    );
+    const emailLimpio = validarEmail(datos.email);
+    const passwordValida = validarContrasenaRegistro(datos.password);
+    const nombreLimpio = validarNombreCompleto(datos.nombre);
+    const telefonoE164 = normalizarTelefonoPeruE164(datos.telefono);
+
+    let cred;
+    try {
+      cred = await createUserWithEmailAndPassword(
+        auth,
+        emailLimpio,
+        passwordValida,
+      );
+    } catch (error) {
+      throw crearErrorConCodigo(
+        extraerCodigoErrorFirebase(error) || 'auth/register-failed',
+        traducirErrorFirebaseAuth(error, 'registro'),
+      );
+    }
+
     const perfil = await this.crearPerfil(cred.user.uid, {
-      nombre: datos.nombre,
-      telefono: datos.telefono,
+      nombre: nombreLimpio,
+      telefono: telefonoE164,
       rol: datos.rol,
       vehiculo: datos.vehiculo,
-      email: datos.email,
+      email: emailLimpio,
       telefono_verificado: false,
     });
     return { user: cred.user, perfil };
@@ -118,7 +196,19 @@ export const authRepository = {
     password: string,
     rolEsperado?: Profile['rol'],
   ): Promise<User> {
-    const cred = await signInWithEmailAndPassword(auth, email, password);
+    const emailLimpio = validarEmail(email);
+    const passwordValida = validarContrasenaLogin(password);
+
+    let cred;
+    try {
+      cred = await signInWithEmailAndPassword(auth, emailLimpio, passwordValida);
+    } catch (error) {
+      throw crearErrorConCodigo(
+        extraerCodigoErrorFirebase(error) || 'auth/login-failed',
+        traducirErrorFirebaseAuth(error, 'login'),
+      );
+    }
+
     if (rolEsperado) {
       const perfil = await this.obtenerPerfil(cred.user.uid);
       if (perfil && perfil.rol !== rolEsperado) {
@@ -157,6 +247,12 @@ export const authRepository = {
         foto_url: user.photoURL,
         telefono_verificado: Boolean(user.phoneNumber),
       });
+    }
+
+    // Si la cuenta de Google ya traía un teléfono verificado en Firebase Auth, sincronizar el índice único
+    const telefonoAuthE164 = extraerTelefonoE164Seguro(user.phoneNumber);
+    if (telefonoAuthE164) {
+      await reclamarTelefonoEnIndice(user.uid, telefonoAuthE164).catch(() => undefined);
     }
 
     return { user, perfil };
@@ -240,7 +336,75 @@ export const authRepository = {
   },
 
   /**
-   * Envía un SMS real mediante Firebase Phone Auth en entorno web (usando RecaptchaVerifier).
+   * Verifica en el índice único `telefonos_registrados` si el número ya está
+   * verificado por otra cuenta ANTES de enviar un SMS por Firebase Phone Auth.
+   */
+  async verificarDisponibilidadTelefono(
+    numeroTelefono: string,
+  ): Promise<{
+    disponible: boolean;
+    esPropio: boolean;
+    telefonoE164: string;
+  }> {
+    const user = auth.currentUser;
+    if (!user) {
+      throw crearErrorConCodigo(
+        'auth/unauthenticated',
+        'Debes iniciar sesión para verificar tu teléfono.',
+      );
+    }
+
+    const telefonoE164 = normalizarTelefonoPeruE164(numeroTelefono);
+    const snap = await getDoc(doc(db, COLECCION_TELEFONOS, telefonoE164));
+
+    if (!snap.exists()) {
+      return { disponible: true, esPropio: false, telefonoE164 };
+    }
+
+    const ownerUid = String(snap.data()?.uid ?? '');
+    if (ownerUid === user.uid) {
+      return { disponible: true, esPropio: true, telefonoE164 };
+    }
+
+    return { disponible: false, esPropio: false, telefonoE164 };
+  },
+
+  /**
+   * Verifica en el índice único `dnis_registrados` si el DNI ya pertenece a otro conductor.
+   */
+  async verificarDisponibilidadDni(
+    dni: string,
+  ): Promise<{
+    disponible: boolean;
+    esPropio: boolean;
+    dniLimpio: string;
+  }> {
+    const user = auth.currentUser;
+    if (!user) {
+      throw crearErrorConCodigo(
+        'auth/unauthenticated',
+        'Debes iniciar sesión para guardar tu documentación.',
+      );
+    }
+
+    const dniLimpio = validarDniPeruano(dni);
+    const snap = await getDoc(doc(db, COLECCION_DNIS, dniLimpio));
+
+    if (!snap.exists()) {
+      return { disponible: true, esPropio: false, dniLimpio };
+    }
+
+    const ownerUid = String(snap.data()?.uid ?? '');
+    if (ownerUid === user.uid) {
+      return { disponible: true, esPropio: true, dniLimpio };
+    }
+
+    return { disponible: false, esPropio: false, dniLimpio };
+  },
+
+  /**
+   * Envía un SMS real mediante Firebase Phone Auth en entorno web (usando RecaptchaVerifier),
+   * comprobando primero que el número no esté en uso por otra cuenta.
    */
   async enviarCodigoSmsWeb(
     numeroTelefono: string,
@@ -249,22 +413,33 @@ export const authRepository = {
     const user = auth.currentUser;
     if (!user) throw new Error('Debes iniciar sesión para verificar tu teléfono.');
 
-    const telefonoE164 = normalizarTelefonoPeruE164(numeroTelefono);
+    const estadoTelefono = await this.verificarDisponibilidadTelefono(numeroTelefono);
+    if (!estadoTelefono.disponible) {
+      throw crearErrorConCodigo(
+        'auth/telefono-ya-registrado',
+        'Este número de celular ya está registrado y verificado en otra cuenta. Inicia sesión con esa cuenta o utiliza otro número.',
+      );
+    }
+
     const provider = new PhoneAuthProvider(auth);
     try {
       const verificationId = await provider.verifyPhoneNumber(
-        telefonoE164,
+        estadoTelefono.telefonoE164,
         appVerifier,
       );
-      return { verificationId, telefonoE164 };
+      return { verificationId, telefonoE164: estadoTelefono.telefonoE164 };
     } catch (error) {
-      throw new Error(traducirErrorPhoneAuth(error));
+      throw crearErrorConCodigo(
+        extraerCodigoErrorFirebase(error) || 'auth/phone-send-failed',
+        traducirErrorFirebaseAuth(error, 'telefono'),
+      );
     }
   },
 
   /**
    * Envía un SMS de verificación mediante el SDK nativo de Firebase Auth
-   * (Google Play Services / Play Integrity en Android; APNs en iOS).
+   * (Google Play Services / Play Integrity en Android; APNs en iOS),
+   * comprobando primero que el número no pertenezca a otra cuenta.
    */
   async enviarCodigoSmsNativo(
     numeroTelefono: string,
@@ -277,31 +452,51 @@ export const authRepository = {
     const user = auth.currentUser;
     if (!user) throw new Error('Debes iniciar sesión para verificar tu teléfono.');
 
-    const telefonoE164 = normalizarTelefonoPeruE164(numeroTelefono);
+    const estadoTelefono = await this.verificarDisponibilidadTelefono(numeroTelefono);
+    if (!estadoTelefono.disponible) {
+      throw crearErrorConCodigo(
+        'auth/telefono-ya-registrado',
+        'Este número de celular ya está registrado y verificado en otra cuenta. Inicia sesión con esa cuenta o utiliza otro número.',
+      );
+    }
+
     try {
       const resultado = await iniciarVerificacionTelefonoNativa(
-        telefonoE164,
+        estadoTelefono.telefonoE164,
         forzarReenvio,
       );
       return {
         verificationId: resultado.verificationId,
-        telefonoE164,
+        telefonoE164: estadoTelefono.telefonoE164,
         codigoAutoVerificado: resultado.codigoAutoVerificado,
       };
     } catch (error) {
-      throw new Error(traducirErrorPhoneAuth(error));
+      throw crearErrorConCodigo(
+        extraerCodigoErrorFirebase(error) || 'auth/phone-send-failed',
+        traducirErrorFirebaseAuth(error, 'telefono'),
+      );
     }
   },
 
   /**
    * Si Firebase Auth ya tiene un `phoneNumber` vinculado al usuario actual,
-   * refresca el token y sincroniza `perfiles/{uid}` con dicho número.
+   * refresca el token y sincroniza `perfiles/{uid}` y `telefonos_registrados`.
    */
   async sincronizarTelefonoYaVerificadoEnAuth(): Promise<Profile | null> {
     const user = auth.currentUser;
     if (!user || !user.phoneNumber) return null;
 
     await user.getIdToken(true);
+    const perfilActual = await this.obtenerPerfil(user.uid);
+    const telefonoE164 = extraerTelefonoE164Seguro(user.phoneNumber);
+    if (telefonoE164) {
+      await reclamarTelefonoEnIndice(
+        user.uid,
+        telefonoE164,
+        perfilActual?.telefono,
+      );
+    }
+
     const perfilDocRef = doc(db, COLECCION_PERFILES, user.uid);
     const ahora = new Date().toISOString();
     await updateDoc(perfilDocRef, {
@@ -315,8 +510,8 @@ export const authRepository = {
 
   /**
    * Confirma el código SMS de 6 dígitos emitido por Firebase Phone Auth,
-   * vincula el número a Firebase Auth (`updatePhoneNumber`), refresca el token JWT
-   * y actualiza `perfiles/{uid}` (validado por las reglas con `request.auth.token.phone_number`).
+   * vincula el número a Firebase Auth (`updatePhoneNumber`), refresca el token JWT,
+   * reserva el número en `telefonos_registrados` y actualiza `perfiles/{uid}`.
    */
   async confirmarCodigoTelefonoFirebase(
     verificationId: string,
@@ -328,31 +523,50 @@ export const authRepository = {
 
     const verifLimpio = verificationId.trim();
     if (!verifLimpio) {
-      throw new Error(
+      throw crearErrorConCodigo(
+        'auth/missing-verification-id',
         'No hay solicitud de verificación activa. Solicita un nuevo código SMS.',
       );
     }
 
-    const codigoLimpio = codigoIngresado.trim();
-    if (!/^\d{6}$/.test(codigoLimpio)) {
-      throw new Error('El código debe tener 6 dígitos numéricos.');
+    const codigoLimpio = validarCodigoOtp(codigoIngresado);
+    const telefonoNormalizado = normalizarTelefonoPeruE164(telefonoE164);
+
+    // Doble verificación contra carreras simultáneas antes de vincular la credencial
+    const estadoTelefono = await this.verificarDisponibilidadTelefono(telefonoNormalizado);
+    if (!estadoTelefono.disponible) {
+      throw crearErrorConCodigo(
+        'auth/telefono-ya-registrado',
+        'Este número de celular ya está registrado y verificado en otra cuenta. Inicia sesión con esa cuenta o utiliza otro número.',
+      );
     }
 
-    const telefonoNormalizado = normalizarTelefonoPeruE164(telefonoE164);
+    const perfilPrevio = await this.obtenerPerfil(user.uid);
     const credential = PhoneAuthProvider.credential(verifLimpio, codigoLimpio);
 
     try {
       await updatePhoneNumber(user, credential);
     } catch (error) {
-      throw new Error(traducirErrorPhoneAuth(error));
+      throw crearErrorConCodigo(
+        extraerCodigoErrorFirebase(error) || 'auth/phone-confirm-failed',
+        traducirErrorFirebaseAuth(error, 'telefono'),
+      );
     }
 
     await user.getIdToken(true);
+    const telefonoFinal = user.phoneNumber ?? telefonoNormalizado;
+    const telefonoFinalE164 = extraerTelefonoE164Seguro(telefonoFinal) ?? telefonoNormalizado;
+
+    await reclamarTelefonoEnIndice(
+      user.uid,
+      telefonoFinalE164,
+      perfilPrevio?.telefono,
+    );
 
     const perfilDocRef = doc(db, COLECCION_PERFILES, user.uid);
     const ahora = new Date().toISOString();
     await updateDoc(perfilDocRef, {
-      telefono: user.phoneNumber ?? telefonoNormalizado,
+      telefono: telefonoFinal,
       telefono_verificado: true,
       updated_at: ahora,
     });
@@ -440,13 +654,31 @@ export const authRepository = {
     const user = auth.currentUser;
     if (!user) throw new Error('Sesión no iniciada.');
 
+    const datosValidos = validarDocumentosConductor(datos);
+    const estadoDni = await this.verificarDisponibilidadDni(
+      datosValidos.dni_conductor,
+    );
+    if (!estadoDni.disponible) {
+      throw crearErrorConCodigo(
+        'validation/dni-ya-registrado',
+        'Este número de DNI ya está registrado en otra cuenta de conductor.',
+      );
+    }
+
+    const perfilPrevio = await this.obtenerPerfil(user.uid);
+    await reclamarDniEnIndice(
+      user.uid,
+      datosValidos.dni_conductor,
+      perfilPrevio?.dni_conductor,
+    );
+
     const docRef = doc(db, COLECCION_PERFILES, user.uid);
     const ahora = new Date().toISOString();
     await updateDoc(docRef, {
-      vehiculo: datos.vehiculo.trim(),
-      dni_conductor: datos.dni_conductor.trim(),
-      licencia_conductor: datos.licencia_conductor.trim(),
-      soat_conductor: datos.soat_conductor.trim(),
+      vehiculo: datosValidos.vehiculo,
+      dni_conductor: datosValidos.dni_conductor,
+      licencia_conductor: datosValidos.licencia_conductor,
+      soat_conductor: datosValidos.soat_conductor,
       estado_documentos: 'en_revision',
       updated_at: ahora,
     });

@@ -19,8 +19,11 @@ import {
   colores,
   radios,
   sombras,
+  traducirErrorFirebaseAuth,
   useAuthStore,
   useGoogleLogin,
+  validarContrasenaLogin,
+  validarEmail,
 } from '@hvca/shared';
 
 export default function PantallaLogin() {
@@ -52,15 +55,25 @@ export default function PantallaLogin() {
       return;
     }
 
+    let emailValido: string;
+    let passwordValida: string;
+    try {
+      emailValido = validarEmail(email);
+      passwordValida = validarContrasenaLogin(password);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Revisa tus credenciales.');
+      return;
+    }
+
     setCargando(true);
     try {
       await authRepository.iniciarSesionConEmail(
-        email.trim().toLowerCase(),
-        password,
+        emailValido,
+        passwordValida,
         'conductor',
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo iniciar sesión.');
+      setError(traducirErrorFirebaseAuth(e, 'login'));
     } finally {
       setCargando(false);
     }

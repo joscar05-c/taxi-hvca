@@ -16,9 +16,16 @@ import {
 } from '../data/auth.repository';
 import { auth } from '../data/firebaseClient';
 import { useAuthStore } from '../store/useAuthStore';
+import {
+  esErrorSesionOtpInvalida,
+  esErrorTelefonoEnUso,
+  traducirErrorFirebaseAuth,
+  validarCodigoOtp,
+} from '../utils/validation';
 import { Button } from './Button';
 
 const RECAPTCHA_WEB_CONTAINER_ID = 'recaptcha-phone-web';
+const MAX_INTENTOS_OTP = 5;
 
 export interface SeccionVerificacionTelefonoProps {
   perfil: Profile | null;
@@ -45,6 +52,7 @@ export function SeccionVerificacionTelefono({
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
   const [segundosRestantes, setSegundosRestantes] = useState(0);
+  const [intentosFallidosOtp, setIntentosFallidosOtp] = useState(0);
 
   const recaptchaWebRef = useRef<RecaptchaVerifier | null>(null);
 
@@ -96,6 +104,7 @@ export function SeccionVerificacionTelefono({
     setCodigoOtp('');
     setVerificationId(null);
     setTelefonoPendiente(null);
+    setIntentosFallidosOtp(0);
     setExito(mensajeExito);
   }
 
@@ -103,6 +112,8 @@ export function SeccionVerificacionTelefono({
     setVerificationId(idVerificacion);
     setTelefonoPendiente(telefonoE164);
     setPaso('ingreso_codigo');
+    setCodigoOtp('');
+    setIntentosFallidosOtp(0);
     setSegundosRestantes(60);
     setExito(`Código de 6 dígitos enviado por SMS a ${telefonoE164}`);
     Alert.alert(
@@ -127,9 +138,38 @@ export function SeccionVerificacionTelefono({
       return;
     }
 
+    // Evitar re-verificar el mismo número que ya está verificado en el perfil actual
+    const telefonoPerfilNormalizado = (() => {
+      if (!perfil?.telefono) return null;
+      try {
+        return normalizarTelefonoPeruE164(perfil.telefono);
+      } catch {
+        return null;
+      }
+    })();
+
+    if (
+      perfil?.telefono_verificado &&
+      telefonoPerfilNormalizado === telefonoE164 &&
+      auth.currentUser?.phoneNumber === telefonoE164
+    ) {
+      setError('Este número ya está verificado en tu cuenta actual. Ingresa uno diferente si deseas cambiarlo.');
+      return;
+    }
+
     setCargando(true);
     try {
-      // Si Firebase Auth ya tiene ese mismo número vinculado, sincronizar sin re-enviar SMS
+      // 1. Verificar disponibilidad ANTES de enviar SMS para no pasar al código si ya está en uso
+      const disponibilidad =
+        await authRepository.verificarDisponibilidadTelefono(telefonoE164);
+      if (!disponibilidad.disponible) {
+        setError(
+          'Este número de celular ya está registrado y verificado en otra cuenta. Inicia sesión con esa cuenta o utiliza otro número.',
+        );
+        return;
+      }
+
+      // 2. Si Firebase Auth ya tiene ese mismo número vinculado a esta cuenta, sincronizar sin re-enviar SMS
       if (auth.currentUser?.phoneNumber === telefonoE164) {
         const actualizado = await authRepository.sincronizarTelefonoYaVerificadoEnAuth();
         if (actualizado) {
@@ -179,11 +219,7 @@ export function SeccionVerificacionTelefono({
         prepararIngresoCodigo(res.verificationId, res.telefonoE164);
       }
     } catch (e: unknown) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : 'No se pudo enviar el código de verificación.',
-      );
+      setError(traducirErrorFirebaseAuth(e, 'telefono'));
     } finally {
       setCargando(false);
     }
@@ -193,15 +229,29 @@ export function SeccionVerificacionTelefono({
     setError(null);
     setExito(null);
 
-    const limpio = codigoOtp.trim();
-    if (!/^\d{6}$/.test(limpio)) {
-      setError('Ingresa el código completo de 6 dígitos.');
+    let limpio: string;
+    try {
+      limpio = validarCodigoOtp(codigoOtp);
+    } catch (e: unknown) {
+      setError(
+        e instanceof Error ? e.message : 'Ingresa el código completo de 6 dígitos.',
+      );
       return;
     }
 
     if (!verificationId || !telefonoPendiente) {
       setError('La sesión de verificación expiró. Solicita un nuevo código SMS.');
       setPaso('ingreso_numero');
+      return;
+    }
+
+    if (intentosFallidosOtp >= MAX_INTENTOS_OTP) {
+      setVerificationId(null);
+      setCodigoOtp('');
+      setPaso('ingreso_numero');
+      setError(
+        'Alcanzaste el máximo de intentos fallidos. Solicita un nuevo código SMS.',
+      );
       return;
     }
 
@@ -219,9 +269,34 @@ export function SeccionVerificacionTelefono({
       );
       Alert.alert('Éxito', 'Número telefónico verificado y guardado correctamente.');
     } catch (e: unknown) {
-      setError(
-        e instanceof Error ? e.message : 'Código incorrecto o expirado.',
-      );
+      const mensajeTraducido = traducirErrorFirebaseAuth(e, 'telefono');
+
+      if (esErrorTelefonoEnUso(e) || esErrorSesionOtpInvalida(e)) {
+        setVerificationId(null);
+        setTelefonoPendiente(null);
+        setCodigoOtp('');
+        setIntentosFallidosOtp(0);
+        setPaso('ingreso_numero');
+        setError(mensajeTraducido);
+        return;
+      }
+
+      const nuevosIntentos = intentosFallidosOtp + 1;
+      setIntentosFallidosOtp(nuevosIntentos);
+      if (nuevosIntentos >= MAX_INTENTOS_OTP) {
+        setVerificationId(null);
+        setTelefonoPendiente(null);
+        setCodigoOtp('');
+        setPaso('ingreso_numero');
+        setError(
+          'Superaste el límite de 5 intentos con el código SMS. Solicita un código nuevo.',
+        );
+      } else {
+        const restantes = MAX_INTENTOS_OTP - nuevosIntentos;
+        setError(
+          `${mensajeTraducido} (${restantes} ${restantes === 1 ? 'intento restante' : 'intentos restantes'}).`,
+        );
+      }
     } finally {
       setCargando(false);
     }
@@ -270,8 +345,16 @@ export function SeccionVerificacionTelefono({
             </View>
           )}
 
-          {exito ? <Text style={styles.mensajeExito}>{exito}</Text> : null}
-          {error ? <Text style={styles.mensajeError}>{error}</Text> : null}
+          {exito ? (
+            <View style={styles.bannerExito}>
+              <Text style={styles.mensajeExito}>{exito}</Text>
+            </View>
+          ) : null}
+          {error ? (
+            <View style={styles.bannerError}>
+              <Text style={styles.mensajeError}>{error}</Text>
+            </View>
+          ) : null}
 
           {Platform.OS === 'web' ? <View nativeID={RECAPTCHA_WEB_CONTAINER_ID} /> : null}
 
@@ -287,11 +370,17 @@ export function SeccionVerificacionTelefono({
                   placeholder="984 123 456"
                   placeholderTextColor="#9CA3AF"
                   keyboardType="phone-pad"
-                  maxLength={11}
+                  maxLength={9}
                   value={numeroTelefono}
-                  onChangeText={(txt) => setNumeroTelefono(txt.replace(/\D/g, ''))}
+                  onChangeText={(txt) => {
+                    setNumeroTelefono(txt.replace(/\D/g, '').slice(0, 9));
+                    if (error) setError(null);
+                  }}
                 />
               </View>
+              <Text style={styles.ayudaInput}>
+                Verificaremos primero que el número esté disponible antes de enviar el SMS.
+              </Text>
 
               <Button
                 label="Enviar código de verificación"
@@ -449,17 +538,41 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
   },
+  bannerExito: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#6EE7B7',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 10,
+  },
   mensajeExito: {
-    color: '#059669',
+    color: '#065F46',
     fontSize: 12,
     fontWeight: '600',
-    marginBottom: 8,
+    lineHeight: 17,
+  },
+  bannerError: {
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    marginBottom: 10,
   },
   mensajeError: {
-    color: '#DC2626',
+    color: '#991B1B',
     fontSize: 12,
     fontWeight: '600',
-    marginBottom: 8,
+    lineHeight: 17,
+  },
+  ayudaInput: {
+    fontSize: 11,
+    color: '#6B7280',
+    marginTop: 6,
+    lineHeight: 15,
   },
   labelInput: {
     fontSize: 13,

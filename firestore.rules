@@ -1,3 +1,22 @@
+// ===============================================================
+// Assumed Data Model (Uniqueness Index Collections)
+// ===============================================================
+//
+// Collection: telefonos_registrados
+// Document ID: Peruvian E.164 mobile number (^\\+519[0-9]{8}$, 12 chars)
+// Fields (strict schema):
+//   - uid: string (required, 1..128 chars, immutable, must match request.auth.uid)
+//   - created_at: string (required, ISO-8601 timestamp string 19..40 chars, immutable)
+//   - updated_at: string (required, ISO-8601 timestamp string 19..40 chars)
+//
+// Collection: dnis_registrados
+// Document ID: Peruvian DNI (^[0-9]{8}$, 8 digits, != '00000000')
+// Fields (strict schema):
+//   - uid: string (required, 1..128 chars, immutable, must match request.auth.uid)
+//   - created_at: string (required, ISO-8601 timestamp string 19..40 chars, immutable)
+//   - updated_at: string (required, ISO-8601 timestamp string 19..40 chars)
+//
+// ===============================================================
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -58,6 +77,36 @@ service cloud.firestore {
         requesterProfile().rol == 'conductor' &&
         requesterProfile().get('telefono_verificado', false) == true &&
         requesterProfile().get('estado_documentos', 'pendiente') == 'aprobado';
+    }
+
+    function isValidIsoTimestampString(value) {
+      return value is string &&
+        value.size() >= 19 &&
+        value.size() <= 40 &&
+        value.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})?$');
+    }
+
+    function isValidPeruPhoneE164(phone) {
+      return phone is string &&
+        phone.size() == 12 &&
+        phone.matches('^\\+519[0-9]{8}$');
+    }
+
+    function isValidPeruDni(dni) {
+      return dni is string &&
+        dni.size() == 8 &&
+        dni.matches('^[0-9]{8}$') &&
+        dni != '00000000';
+    }
+
+    function isValidUniqueIndexDoc(data) {
+      return data.keys().hasOnly(['uid', 'created_at', 'updated_at']) &&
+        data.keys().hasAll(['uid', 'created_at', 'updated_at']) &&
+        data.uid is string &&
+        data.uid.size() > 0 &&
+        data.uid.size() <= 128 &&
+        isValidIsoTimestampString(data.created_at) &&
+        isValidIsoTimestampString(data.updated_at);
     }
 
     // 1. Perfiles de usuario (pasajeros, conductores y administradores)
@@ -316,6 +365,70 @@ service cloud.firestore {
         )
       );
       allow update, delete: if isAdmin();
+    }
+
+    // 7. Índice de unicidad de teléfonos verificados (evita duplicados antes de enviar SMS OTP)
+    match /telefonos_registrados/{telefonoE164} {
+      // Consulta puntual permitida a usuarios autenticados para verificar disponibilidad sin exponer listados.
+      allow get: if isAuthenticated();
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() || (
+        isAuthenticated() &&
+        isValidPeruPhoneE164(telefonoE164) &&
+        hasVerifiedPhone(telefonoE164) &&
+        isValidUniqueIndexDoc(request.resource.data) &&
+        request.resource.data.uid == request.auth.uid
+      );
+
+      allow update: if isAdmin() || (
+        isAuthenticated() &&
+        isValidPeruPhoneE164(telefonoE164) &&
+        resource.data.uid == request.auth.uid &&
+        hasVerifiedPhone(telefonoE164) &&
+        isValidUniqueIndexDoc(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.created_at == resource.data.created_at
+      );
+
+      // Permite al dueño liberar su número anterior cuando cambia de teléfono verificado.
+      allow delete: if isAdmin() || (
+        isAuthenticated() &&
+        resource.data.uid == request.auth.uid
+      );
+    }
+
+    // 8. Índice de unicidad de DNIs de conductores (evita registros KYC duplicados)
+    match /dnis_registrados/{dni} {
+      // Consulta puntual permitida a usuarios autenticados; prohibida la enumeración masiva.
+      allow get: if isAuthenticated();
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() || (
+        hasRole('conductor') &&
+        isValidPeruDni(dni) &&
+        isValidUniqueIndexDoc(request.resource.data) &&
+        request.resource.data.uid == request.auth.uid
+      );
+
+      allow update: if isAdmin() || (
+        hasRole('conductor') &&
+        isValidPeruDni(dni) &&
+        resource.data.uid == request.auth.uid &&
+        isValidUniqueIndexDoc(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.created_at == resource.data.created_at
+      );
+
+      allow delete: if isAdmin() || (
+        isAuthenticated() &&
+        resource.data.uid == request.auth.uid
+      );
+    }
+
+    // Bloqueo explícito por defecto para cualquier otra colección o subcolección no declarada
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

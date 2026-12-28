@@ -18,7 +18,9 @@ import {
   colores,
   radios,
   sombras,
+  traducirErrorFirebaseAuth,
   useAuthStore,
+  validarDocumentosConductor,
 } from '@hvca/shared';
 
 export default function PantallaPerfilConductor() {
@@ -58,31 +60,27 @@ export default function PantallaPerfilConductor() {
     setErrorDocs(null);
     setExitoDocs(null);
 
-    if (!vehiculo.trim()) {
-      setErrorDocs('Ingresa la marca, modelo y placa de tu vehículo.');
-      return;
-    }
-    if (!/^\d{8}$/.test(dni.trim())) {
-      setErrorDocs('El DNI debe tener exactamente 8 dígitos numéricos.');
-      return;
-    }
-    if (licencia.trim().length < 5) {
-      setErrorDocs('Ingresa tu número de licencia de conducir (Brevete).');
-      return;
-    }
-    if (soat.trim().length < 4) {
-      setErrorDocs('Ingresa el número o código de tu SOAT vigente.');
-      return;
-    }
-
-    setGuardandoDocs(true);
+    let datosValidos;
     try {
-      const actualizado = await authRepository.actualizarDocumentosConductor({
+      datosValidos = validarDocumentosConductor({
         vehiculo,
         dni_conductor: dni,
         licencia_conductor: licencia,
         soat_conductor: soat,
       });
+    } catch (e: unknown) {
+      setErrorDocs(
+        e instanceof Error
+          ? e.message
+          : 'Revisa los datos de tu vehículo y documentación.',
+      );
+      return;
+    }
+
+    setGuardandoDocs(true);
+    try {
+      const actualizado =
+        await authRepository.actualizarDocumentosConductor(datosValidos);
       setPerfil(actualizado);
       setExitoDocs(
         'Documentación enviada a revisión. Un administrador validará tu cuenta pronto.',
@@ -91,8 +89,8 @@ export default function PantallaPerfilConductor() {
         'Documentos enviados',
         'Tus documentos fueron enviados para revisión por un administrador.',
       );
-    } catch (e: any) {
-      setErrorDocs(e.message || 'No se pudieron guardar los documentos.');
+    } catch (e: unknown) {
+      setErrorDocs(traducirErrorFirebaseAuth(e, 'general'));
     } finally {
       setGuardandoDocs(false);
     }

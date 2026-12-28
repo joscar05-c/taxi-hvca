@@ -11,6 +11,25 @@ export { viajesRepository } from './data/viajes.repository';
 
 // Utilidades
 export {
+  crearErrorConCodigo,
+  esErrorSesionOtpInvalida,
+  esErrorTelefonoEnUso,
+  extraerCodigoErrorFirebase,
+  traducirErrorFirebaseAuth,
+  validarCodigoOtp,
+  validarContrasenaLogin,
+  validarContrasenaRegistro,
+  validarDniPeruano,
+  validarDocumentosConductor,
+  validarEmail,
+  validarNombreCompleto,
+} from './utils/validation';
+export type {
+  ContextoErrorAuth,
+  DocumentosConductorInput,
+  ErrorAuthConCodigo,
+} from './utils/validation';
+export {
   avanzarHaciaDestino,
   calcularDistanciaHaversine,
   estaFueraDeHuancavelica,

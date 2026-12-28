@@ -3,6 +3,11 @@ import { signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from '../data/firebaseClient';
 import type { Profile } from '../domain/types';
 import { useAuthStore, type SessionCompat } from '../store/useAuthStore';
+import {
+  traducirErrorFirebaseAuth,
+  validarContrasenaLogin,
+  validarEmail,
+} from '../utils/validation';
 
 export interface UseAuthResult {
   sesion: SessionCompat | null;
@@ -27,12 +32,14 @@ export function useAuth(): UseAuthResult {
 
   async function iniciarSesion(email: string, password: string) {
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const emailLimpio = validarEmail(email);
+      const passwordValida = validarContrasenaLogin(password);
+      await signInWithEmailAndPassword(auth, emailLimpio, passwordValida);
       return { ok: true };
     } catch (e) {
       return {
         ok: false,
-        error: e instanceof Error ? e.message : 'No se pudo iniciar sesión.',
+        error: traducirErrorFirebaseAuth(e, 'login'),
       };
     }
   }

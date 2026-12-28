@@ -17,10 +17,15 @@ import {
   Input,
   authRepository,
   colores,
+  normalizarTelefonoPeruE164,
   radios,
   sombras,
+  traducirErrorFirebaseAuth,
   useAuthStore,
   useGoogleLogin,
+  validarContrasenaRegistro,
+  validarEmail,
+  validarNombreCompleto,
 } from '@hvca/shared';
 
 export default function PantallaRegistro() {
@@ -54,18 +59,32 @@ export default function PantallaRegistro() {
       return;
     }
 
+    let nombreValido: string;
+    let emailValido: string;
+    let telefonoValido: string;
+    let passwordValida: string;
+    try {
+      nombreValido = validarNombreCompleto(nombre);
+      emailValido = validarEmail(email);
+      telefonoValido = normalizarTelefonoPeruE164(telefono);
+      passwordValida = validarContrasenaRegistro(password);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Revisa los datos ingresados.');
+      return;
+    }
+
     setCargando(true);
     try {
       await authRepository.registrarConEmail({
-        email: email.trim().toLowerCase(),
-        password,
-        nombre: nombre.trim(),
-        telefono: telefono.trim(),
+        email: emailValido,
+        password: passwordValida,
+        nombre: nombreValido,
+        telefono: telefonoValido,
         rol: 'pasajero',
       });
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo crear la cuenta.');
+      setError(traducirErrorFirebaseAuth(e, 'registro'));
     } finally {
       setCargando(false);
     }
