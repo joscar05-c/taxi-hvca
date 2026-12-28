@@ -13,30 +13,30 @@ import {
 const SLIDES_CONDUCTOR: OnboardingSlide[] = [
   {
     id: 'conductor-inicio',
-    estiloSlide: 'amarillo-hero',
-    imagen: ONBOARDING_IMAGENES.slide1,
-    titulo: 'Genera ingresos en Huancavelica',
+    estiloSlide: 'morado-conductor-hero',
+    imagen: ONBOARDING_IMAGENES.conductor1,
+    titulo: 'Conduce y genera ingresos',
     descripcion:
-      'Conéctate cuando tú decidas y recibe carreras cerca de tu ubicación.',
+      'Conéctate en Huancavelica y recibe viajes seguros cuando tú quieras.',
     etiquetaBoton: 'Siguiente',
   },
   {
     id: 'conductor-radar',
-    estiloSlide: 'amarillo-sheet',
-    imagen: ONBOARDING_IMAGENES.slide2,
-    titulo: 'Solicitudes en tiempo real',
+    estiloSlide: 'morado-conductor-mapa',
+    imagen: ONBOARDING_IMAGENES.conductor2,
+    titulo: 'Acepta viajes al instante',
     descripcion:
-      'Revisa origen, destino y tarifa antes de aceptar o enviar tu oferta.',
+      'Visualiza el punto de recojo y la mejor ruta en tiempo real.',
     etiquetaBoton: 'Siguiente',
   },
   {
-    id: 'conductor-seguridad',
-    estiloSlide: 'morado-hero',
-    imagen: ONBOARDING_IMAGENES.slide3,
-    titulo: 'Conduce con total confianza',
+    id: 'conductor-ganancias',
+    estiloSlide: 'amarillo-conductor-final',
+    imagen: ONBOARDING_IMAGENES.conductor3,
+    titulo: 'Más ganancias,\nsin sorpresas',
     descripcion:
-      'Pasajeros con teléfono verificado y tarifas claras en cada viaje.',
-    etiquetaBoton: 'Empezar',
+      'Controla tus viajes diarios y cobra de forma justa y segura.',
+    etiquetaBoton: 'Empezar a conducir',
   },
 ];
 

@@ -19,7 +19,7 @@ export function CabeceraAuth({ rol, titulo, subtitulo }: CabeceraAuthProps) {
     <View style={styles.contenedor}>
       <View style={styles.filaMarca}>
         <View style={sombras.suave}>
-          <LogoHaku size={50} />
+          <LogoHaku size={50} variante={esConductor ? 'conductor' : 'oficial'} />
         </View>
         <View>
           <View style={styles.filaNombre}>

@@ -2,6 +2,7 @@ import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { useDialog } from './HakuFeedbackProvider';
 import { Icono } from './Icono';
+import { LogoHaku } from './LogoHaku';
 import { colores, radios, sombras } from './theme';
 
 export interface TarjetaCambioAppProps {
@@ -100,17 +101,10 @@ export function TarjetaCambioApp({ destino, urlTienda }: TarjetaCambioAppProps) 
       accessibilityLabel={cfg.cta}
     >
       <View style={styles.filaSuperior}>
-        <View
-          style={[
-            styles.emblema,
-            haciaConductor ? styles.emblemaConductor : styles.emblemaPasajero,
-          ]}
-        >
-          <Icono
-            nombre={cfg.icono}
-            size={22}
-            color={haciaConductor ? colores.acento : colores.primario}
-            activo
+        <View style={sombras.suave}>
+          <LogoHaku
+            size={46}
+            variante={haciaConductor ? 'conductor' : 'oficial'}
           />
         </View>
 

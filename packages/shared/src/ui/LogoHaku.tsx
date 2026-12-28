@@ -3,11 +3,12 @@ import { Image, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { MARCA, colores } from './theme';
 
 const HAKU_LOGO_IMG = require('../../assets/haku-logo.png');
+const HAKU_LOGO_CONDUCTOR_IMG = require('../../assets/haku-logo-conductor.png');
 
 export interface LogoHakuProps {
   /** Tamaño del isotipo cuadrado en píxeles. */
   size?: number;
-  /** Variante visual (conservado por retrocompatibilidad; siempre usa el isotipo oficial). */
+  /** Variante visual: 'conductor' usa el logo oficial DRIVER (#6D28D9 + pin #FACC15); resto usa el logo principal. */
   variante?: 'inti' | 'ande' | 'conductor' | 'oficial';
   /** Muestra el nombre "Haku Ride" junto al isotipo. */
   mostrarTexto?: boolean;
@@ -20,16 +21,20 @@ export interface LogoHakuProps {
 
 /**
  * Logotipo oficial de Haku Ride:
- * Pin de ubicación morado eléctrico (#6D28D9) con "H" geométrica blanca y flecha de ruta amarilla
- * sobre squircle amarillo sol (#FACC15).
+ * - Pasajero / principal: squircle amarillo (#FACC15) + pin morado (#6D28D9) + H blanca con flecha amarilla.
+ * - Conductor (`variante="conductor"`): squircle morado (#6D28D9) + pin amarillo (#FACC15) + H blanca + badge DRIVER.
  */
 export function LogoHaku({
   size = 48,
+  variante = 'oficial',
   mostrarTexto = false,
   temaTexto = 'oscuro',
   subtitulo,
   estilo,
 }: LogoHakuProps) {
+  const esConductor = variante === 'conductor';
+  const fuenteLogo = esConductor ? HAKU_LOGO_CONDUCTOR_IMG : HAKU_LOGO_IMG;
+
   const isotipo = (
     <View
       style={[
@@ -38,10 +43,12 @@ export function LogoHaku({
       ]}
     >
       <Image
-        source={HAKU_LOGO_IMG}
+        source={fuenteLogo}
         style={{ width: size, height: size, borderRadius: Math.round(size * 0.24) }}
         resizeMode="contain"
-        accessibilityLabel="Logo oficial Haku Ride"
+        accessibilityLabel={
+          esConductor ? 'Logo oficial Haku Ride Conductor' : 'Logo oficial Haku Ride'
+        }
       />
     </View>
   );

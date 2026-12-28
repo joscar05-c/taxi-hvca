@@ -23,13 +23,15 @@ export default function RootLayout() {
       <View style={styles.splash}>
         <StatusBar style="light" />
         <View style={[styles.emblemaWrap, sombras.fuerte]}>
-          <LogoHaku size={92} />
+          <LogoHaku size={92} variante="conductor" />
         </View>
         <View style={styles.filaMarca}>
           <Text style={styles.marcaHaku}>HAKU</Text>
           <Text style={styles.marcaRide}>RIDE</Text>
         </View>
-        <Text style={styles.submarca}>Huancavelica · Conductor</Text>
+        <View style={styles.badgeConductor}>
+          <Text style={styles.textoBadgeConductor}>CONDUCTOR</Text>
+        </View>
         <ActivityIndicator
           size="small"
           color={colores.acento}
@@ -83,12 +85,18 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: 0.4,
   },
-  submarca: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.85)',
-    marginTop: 5,
-    letterSpacing: 0.4,
+  badgeConductor: {
+    marginTop: 8,
+    backgroundColor: colores.acento,
+    paddingHorizontal: 14,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  textoBadgeConductor: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: colores.primario,
+    letterSpacing: 1,
   },
   spinner: {
     marginTop: 28,
