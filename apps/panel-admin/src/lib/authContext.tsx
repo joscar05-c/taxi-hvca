@@ -2,9 +2,11 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
+  getRedirectResult,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut as fbSignOut,
   type User as FirebaseUser,
 } from 'firebase/auth';
@@ -20,7 +22,7 @@ interface AuthContextType {
   loading: boolean;
   error: string | null;
   signInWithEmail: (email: string, pass: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  signInWithGoogle: () => Promise<'popup' | 'redirect'>;
   logout: () => Promise<void>;
 }
 
@@ -31,7 +33,7 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   error: null,
   signInWithEmail: async () => {},
-  signInWithGoogle: async () => {},
+  signInWithGoogle: async () => 'popup',
   logout: async () => {},
 });
 
@@ -54,6 +56,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let activo = true;
     let unsubPerfil: (() => void) | null = null;
     let cleanupFocusListeners: (() => void) | null = null;
+
+    // Captura el resultado si el usuario volvió de un flujo `signInWithRedirect`
+    void getRedirectResult(auth).catch((err: unknown) => {
+      if (!activo) return;
+      console.error('Error al completar redirección de Google:', err);
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      if (code === 'auth/unauthorized-domain') {
+        setError('Este dominio no está autorizado en Firebase Auth para iniciar sesión con Google.');
+      } else if (code !== 'auth/popup-closed-by-user') {
+        setError('No se pudo completar el inicio de sesión con Google. Intenta permitir ventanas emergentes o vuelve a intentarlo.');
+      }
+    });
 
     function limpiarSuscripcionesUsuario() {
       if (unsubPerfil) {
@@ -217,9 +234,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await signInWithEmailAndPassword(auth, email, pass);
   }
 
-  async function signInWithGoogle() {
+  async function signInWithGoogle(): Promise<'popup' | 'redirect'> {
     setError(null);
-    await signInWithPopup(auth, googleProvider);
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+    try {
+      await signInWithPopup(auth, googleProvider);
+      return 'popup';
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        // Respaldo automático cuando el navegador o bloqueador de anuncios impide ventanas emergentes
+        await signInWithRedirect(auth, googleProvider);
+        return 'redirect';
+      }
+      throw err;
+    }
   }
 
   async function logout() {

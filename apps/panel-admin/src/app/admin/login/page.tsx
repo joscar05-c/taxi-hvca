@@ -7,10 +7,44 @@ import { Car, Mail, Lock, AlertCircle, ArrowRight, ShieldCheck, Loader2, ArrowLe
 
 import { useAuth } from '@/lib/authContext';
 
+function traducirErrorLoginAdmin(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code ?? '')
+      : '';
+
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+      return 'Correo electrónico o contraseña incorrectos.';
+    case 'auth/invalid-email':
+      return 'El formato del correo electrónico no es válido.';
+    case 'auth/user-disabled':
+      return 'Esta cuenta ha sido deshabilitada.';
+    case 'auth/too-many-requests':
+      return 'Demasiados intentos fallidos. Espera unos minutos e inténtalo nuevamente.';
+    case 'auth/popup-blocked':
+      return 'Tu navegador bloqueó la ventana de Google. Permite ventanas emergentes para este sitio o vuelve a intentarlo.';
+    case 'auth/cancelled-popup-request':
+      return 'Se canceló la solicitud anterior de Google. Inténtalo nuevamente.';
+    case 'auth/unauthorized-domain':
+      return 'Este dominio no está autorizado en Firebase Authentication.';
+    case 'auth/network-request-failed':
+      return 'Sin conexión a internet. Verifica tu red e inténtalo nuevamente.';
+    default:
+      if (err instanceof Error && !/^Firebase:\s*Error\s*\(/i.test(err.message)) {
+        return err.message;
+      }
+      return 'No se pudo iniciar sesión. Inténtalo nuevamente.';
+  }
+}
+
 export default function AdminLoginPage() {
   const router = useRouter();
   const {
     user,
+    isAdmin,
     loading,
     error: authContextError,
     signInWithEmail,
@@ -26,10 +60,10 @@ export default function AdminLoginPage() {
   const mensajeError = error || authContextError;
 
   useEffect(() => {
-    if (!loading && user) {
+    if (!loading && user && isAdmin) {
       router.replace('/admin');
     }
-  }, [user, loading, router]);
+  }, [user, isAdmin, loading, router]);
 
   async function handleEmailLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -42,14 +76,9 @@ export default function AdminLoginPage() {
     setSubmitting(true);
     try {
       await signInWithEmail(email.trim().toLowerCase(), password);
-      router.replace('/admin');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found') {
-        setError('Correo electrónico o contraseña incorrectos.');
-      } else {
-        setError(err.message || 'No se pudo iniciar sesión.');
-      }
+      setError(traducirErrorLoginAdmin(err));
     } finally {
       setSubmitting(false);
     }
@@ -59,12 +88,18 @@ export default function AdminLoginPage() {
     setError(null);
     setGoogleLoading(true);
     try {
-      await signInWithGoogle();
-      router.replace('/admin');
-    } catch (err: any) {
+      const modo = await signInWithGoogle();
+      if (modo === 'redirect') {
+        return;
+      }
+    } catch (err: unknown) {
       console.error(err);
-      if (err.code !== 'auth/popup-closed-by-user') {
-        setError(err.message || 'No se pudo iniciar sesión con Google.');
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      if (code !== 'auth/popup-closed-by-user') {
+        setError(traducirErrorLoginAdmin(err));
       }
     } finally {
       setGoogleLoading(false);
