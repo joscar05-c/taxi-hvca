@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert,
   Platform,
   StyleSheet,
   Text,
@@ -23,6 +22,9 @@ import {
   validarCodigoOtp,
 } from '../utils/validation';
 import { Button } from './Button';
+import { useToast } from './HakuFeedbackProvider';
+import { Icono } from './Icono';
+import { colores, radios, sombras } from './theme';
 
 const RECAPTCHA_WEB_CONTAINER_ID = 'recaptcha-phone-web';
 const MAX_INTENTOS_OTP = 5;
@@ -37,6 +39,7 @@ export function SeccionVerificacionTelefono({
   onPerfilActualizado,
 }: SeccionVerificacionTelefonoProps) {
   const setPerfilStore = useAuthStore((s) => s.setPerfil);
+  const toast = useToast();
 
   const [modoEdicion, setModoEdicion] = useState(
     !perfil?.telefono || !perfil?.telefono_verificado,
@@ -116,9 +119,9 @@ export function SeccionVerificacionTelefono({
     setIntentosFallidosOtp(0);
     setSegundosRestantes(60);
     setExito(`Código de 6 dígitos enviado por SMS a ${telefonoE164}`);
-    Alert.alert(
-      'Código SMS Enviado',
-      `Se ha enviado un código de verificación de 6 dígitos a tu celular: ${telefonoE164}.`,
+    toast.info(
+      'Código SMS enviado',
+      `Revisa el código de 6 dígitos enviado a ${telefonoE164}.`,
     );
   }
 
@@ -213,7 +216,10 @@ export function SeccionVerificacionTelefono({
             perfilActualizado,
             '¡Tu número telefónico ha sido verificado automáticamente!',
           );
-          Alert.alert('Éxito', 'Número telefónico verificado y guardado correctamente.');
+          toast.exito(
+            'Teléfono verificado',
+            'Tu número quedó verificado y guardado en tu cuenta Haku Ride.',
+          );
           return;
         }
         prepararIngresoCodigo(res.verificationId, res.telefonoE164);
@@ -267,7 +273,10 @@ export function SeccionVerificacionTelefono({
         perfilActualizado,
         '¡Tu número telefónico ha sido verificado con éxito!',
       );
-      Alert.alert('Éxito', 'Número telefónico verificado y guardado correctamente.');
+      toast.exito(
+        'Teléfono verificado',
+        'Tu número telefónico fue verificado y guardado correctamente.',
+      );
     } catch (e: unknown) {
       const mensajeTraducido = traducirErrorFirebaseAuth(e, 'telefono');
 
@@ -303,11 +312,15 @@ export function SeccionVerificacionTelefono({
   }
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, sombras.suave]}>
       <View style={styles.cabecera}>
-        <Text style={styles.tituloCard}>Teléfono y Seguridad</Text>
+        <View style={styles.tituloFila}>
+          <Icono nombre="escudo" size={18} color={colores.secundario} />
+          <Text style={styles.tituloCard}>Teléfono y Seguridad</Text>
+        </View>
         {perfil?.telefono_verificado && !modoEdicion && (
           <View style={styles.badgeVerificado}>
+            <Icono nombre="check" size={11} color={colores.exitoOscuro} strokeWidth={2.8} />
             <Text style={styles.textoBadge}>VERIFICADO</Text>
           </View>
         )}
@@ -339,8 +352,9 @@ export function SeccionVerificacionTelefono({
         <View style={styles.seccionFormulario}>
           {!perfil?.telefono_verificado && (
             <View style={styles.alertaAdvertencia}>
+              <Icono nombre="alerta" size={16} color={colores.advertenciaOscuro} />
               <Text style={styles.textoAdvertencia}>
-                ⚠️ Debes verificar tu celular con código SMS para poder solicitar o aceptar viajes con seguridad.
+                Debes verificar tu celular con código SMS para poder solicitar o aceptar viajes con seguridad.
               </Text>
             </View>
           )}
@@ -363,7 +377,8 @@ export function SeccionVerificacionTelefono({
               <Text style={styles.labelInput}>Número de celular (Perú)</Text>
               <View style={styles.inputContainer}>
                 <View style={styles.prefijoPeru}>
-                  <Text style={styles.textoPrefijo}>🇵🇪 +51</Text>
+                  <Icono nombre="telefono" size={14} color={colores.secundario} />
+                  <Text style={styles.textoPrefijo}>PE +51</Text>
                 </View>
                 <TextInput
                   style={styles.inputTelefono}
@@ -458,17 +473,12 @@ export function SeccionVerificacionTelefono({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    backgroundColor: colores.fondo,
+    borderRadius: radios.lg,
     padding: 18,
     marginVertical: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    borderColor: colores.borde,
   },
   cabecera: {
     flexDirection: 'row',
@@ -476,44 +486,53 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
+    borderBottomColor: colores.bordeSuave,
     paddingBottom: 10,
+  },
+  tituloFila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   tituloCard: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#111827',
+    fontWeight: '800',
+    color: colores.texto,
   },
   badgeVerificado: {
-    backgroundColor: '#DEF7EC',
-    paddingHorizontal: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colores.exitoSuave,
+    paddingHorizontal: 9,
     paddingVertical: 3,
-    borderRadius: 8,
+    borderRadius: radios.sm,
     borderWidth: 1,
-    borderColor: '#31C48D',
+    borderColor: colores.exitoBorde,
   },
   textoBadge: {
-    color: '#03543F',
+    color: colores.exitoOscuro,
     fontSize: 10,
     fontWeight: '800',
+    letterSpacing: 0.4,
   },
   seccionVerificada: {
     paddingVertical: 4,
   },
   labelCampo: {
     fontSize: 12,
-    color: '#6B7280',
+    color: colores.textoSuave,
     fontWeight: '500',
   },
   valorTelefono: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#111827',
+    color: colores.texto,
     marginTop: 2,
   },
   subtextoVerificado: {
     fontSize: 12,
-    color: '#10B981',
+    color: colores.exitoOscuro,
     marginTop: 6,
     lineHeight: 16,
   },
@@ -526,98 +545,106 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   alertaAdvertencia: {
-    backgroundColor: '#FFFBEB',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: colores.advertenciaSuave,
     borderWidth: 1,
-    borderColor: '#FCD34D',
-    borderRadius: 10,
+    borderColor: colores.advertenciaBorde,
+    borderRadius: radios.md - 2,
     padding: 10,
     marginBottom: 12,
   },
   textoAdvertencia: {
-    color: '#92400E',
+    flex: 1,
+    color: colores.advertenciaOscuro,
     fontSize: 12,
-    lineHeight: 16,
+    lineHeight: 17,
+    fontWeight: '500',
   },
   bannerExito: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: colores.exitoSuave,
     borderWidth: 1,
-    borderColor: '#6EE7B7',
+    borderColor: colores.exitoBorde,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
     marginBottom: 10,
   },
   mensajeExito: {
-    color: '#065F46',
+    color: colores.exitoOscuro,
     fontSize: 12,
     fontWeight: '600',
     lineHeight: 17,
   },
   bannerError: {
-    backgroundColor: '#FEF2F2',
+    backgroundColor: colores.peligroSuave,
     borderWidth: 1,
-    borderColor: '#FCA5A5',
+    borderColor: colores.peligroBorde,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
     marginBottom: 10,
   },
   mensajeError: {
-    color: '#991B1B',
+    color: colores.peligroOscuro,
     fontSize: 12,
     fontWeight: '600',
     lineHeight: 17,
   },
   ayudaInput: {
     fontSize: 11,
-    color: '#6B7280',
+    color: colores.textoSuave,
     marginTop: 6,
     lineHeight: 15,
   },
   labelInput: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#374151',
+    fontWeight: '700',
+    color: colores.textoSecundario,
     marginBottom: 6,
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 12,
-    backgroundColor: '#F9FAFB',
+    borderWidth: 1.5,
+    borderColor: colores.borde,
+    borderRadius: radios.md,
+    backgroundColor: colores.superficie,
     overflow: 'hidden',
   },
   prefijoPeru: {
-    backgroundColor: '#E5E7EB',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colores.secundarioSuave,
     paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingVertical: 13,
     borderRightWidth: 1,
-    borderRightColor: '#D1D5DB',
+    borderRightColor: colores.borde,
   },
   textoPrefijo: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1F2937',
+    fontSize: 13,
+    fontWeight: '800',
+    color: colores.secundario,
   },
   inputTelefono: {
     flex: 1,
     paddingHorizontal: 12,
     paddingVertical: 12,
     fontSize: 16,
-    color: '#111827',
-    fontWeight: '600',
+    color: colores.texto,
+    fontWeight: '700',
   },
   inputCodigoOtp: {
     borderWidth: 2,
-    borderColor: '#3B82F6',
-    borderRadius: 12,
-    backgroundColor: '#EFF6FF',
+    borderColor: colores.acento,
+    borderRadius: radios.md,
+    backgroundColor: colores.acentoSuave,
     paddingVertical: 12,
     fontSize: 24,
     fontWeight: '800',
-    color: '#1E40AF',
+    color: colores.secundario,
     textAlign: 'center',
     letterSpacing: 8,
   },

@@ -56,10 +56,26 @@ export { BotonGoogle } from './ui/BotonGoogle';
 export type { BotonGoogleProps } from './ui/BotonGoogle';
 export { CabeceraAuth } from './ui/CabeceraAuth';
 export type { CabeceraAuthProps } from './ui/CabeceraAuth';
+export {
+  HakuFeedbackProvider,
+  useDialog,
+  useToast,
+} from './ui/HakuFeedbackProvider';
+export type {
+  ConfirmarOpciones,
+  DialogApi,
+  DialogBoton,
+  DialogOpciones,
+  TipoFeedback,
+  ToastApi,
+  ToastOpciones,
+} from './ui/HakuFeedbackProvider';
 export { Icono } from './ui/Icono';
 export type { IconoProps, NombreIcono } from './ui/Icono';
 export { Input } from './ui/Input';
 export type { InputProps } from './ui/Input';
+export { LogoHaku } from './ui/LogoHaku';
+export type { LogoHakuProps } from './ui/LogoHaku';
 export { OnboardingCarousel } from './ui/OnboardingCarousel';
 export type {
   OnboardingCarouselProps,
@@ -71,7 +87,7 @@ export { SeccionVerificacionTelefono } from './ui/SeccionVerificacionTelefono';
 export type { SeccionVerificacionTelefonoProps } from './ui/SeccionVerificacionTelefono';
 export { TarjetaCambioApp } from './ui/TarjetaCambioApp';
 export type { TarjetaCambioAppProps } from './ui/TarjetaCambioApp';
-export { PantallaCentrada, Etiqueta, colores, radios, sombras } from './ui/theme';
+export { MARCA, PantallaCentrada, Etiqueta, colores, radios, sombras } from './ui/theme';
 
 // Hooks compartidos
 export { useAuth } from './hooks/useAuth';

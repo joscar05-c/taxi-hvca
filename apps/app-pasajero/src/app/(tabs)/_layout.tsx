@@ -40,7 +40,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colores.primario,
+        tabBarActiveTintColor: colores.secundario,
         tabBarInactiveTintColor: colores.textoSuave,
         tabBarLabelStyle: styles.etiqueta,
         tabBarStyle: [
@@ -109,5 +109,7 @@ const styles = StyleSheet.create({
   },
   pildoraActiva: {
     backgroundColor: colores.primarioSuave,
+    borderWidth: 1,
+    borderColor: colores.primarioBorde,
   },
 });

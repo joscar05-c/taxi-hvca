@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
+  Icono,
   SeccionVerificacionTelefono,
   TarjetaCambioApp,
   authRepository,
@@ -18,39 +18,44 @@ import {
   radios,
   sombras,
   useAuthStore,
+  useDialog,
+  useToast,
 } from '@hvca/shared';
 
 export default function PantallaPerfilPasajero() {
   const insets = useSafeAreaInsets();
   const { session, perfil } = useAuthStore();
+  const dialog = useDialog();
+  const toast = useToast();
   const [cerrandoSesion, setCerrandoSesion] = useState(false);
 
   if (!session) {
     return <Redirect href="/login" />;
   }
 
-  async function handleCerrarSesion() {
-    Alert.alert(
-      'Cerrar Sesión',
-      '¿Estás seguro de que deseas salir de tu cuenta?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Sí, salir',
-          style: 'destructive',
-          onPress: async () => {
-            setCerrandoSesion(true);
-            try {
-              await authRepository.cerrarSesion();
-            } catch (e: any) {
-              Alert.alert('Error', e.message || 'No se pudo cerrar sesión.');
-            } finally {
-              setCerrandoSesion(false);
-            }
-          },
-        },
-      ],
-    );
+  function handleCerrarSesion() {
+    dialog.confirmar({
+      tipo: 'advertencia',
+      icono: 'salir',
+      titulo: 'Cerrar sesión',
+      mensaje: '¿Estás seguro de que deseas salir de tu cuenta de Haku Ride?',
+      textoCancelar: 'Cancelar',
+      textoConfirmar: 'Sí, salir',
+      varianteConfirmar: 'peligro',
+      onConfirmar: async () => {
+        setCerrandoSesion(true);
+        try {
+          await authRepository.cerrarSesion();
+        } catch (e: unknown) {
+          toast.error(
+            'Error al salir',
+            e instanceof Error ? e.message : 'No se pudo cerrar sesión.',
+          );
+        } finally {
+          setCerrandoSesion(false);
+        }
+      },
+    });
   }
 
   const iniciales = (perfil?.nombre || session.user.email || 'P')
@@ -67,7 +72,7 @@ export default function PantallaPerfilPasajero() {
       >
         <Text style={styles.tituloPantalla}>Mi Perfil</Text>
         <Text style={styles.subtituloPantalla}>
-          Tu cuenta y seguridad de pasajero
+          Tu cuenta y seguridad en Haku Ride
         </Text>
       </View>
 
@@ -88,7 +93,7 @@ export default function PantallaPerfilPasajero() {
 
             <View style={styles.infoUsuario}>
               <Text style={styles.nombre} numberOfLines={1}>
-                {perfil?.nombre || 'Pasajero Taxi HVCA'}
+                {perfil?.nombre || 'Pasajero Haku Ride'}
               </Text>
               <Text style={styles.email} numberOfLines={1}>
                 {session.user.email || 'Sin correo asociado'}
@@ -102,23 +107,29 @@ export default function PantallaPerfilPasajero() {
           {/* Métrica / Reputación */}
           <View style={styles.filaMetricas}>
             <View style={[styles.cardMetrica, sombras.suave]}>
-              <Text style={styles.valorMetrica}>
-                <Text style={styles.estrellaDorada}>★ </Text>
-                {(perfil?.calificacion_promedio ?? 5.0).toFixed(1)}
-              </Text>
+              <View style={styles.filaEstadoMetrica}>
+                <Icono
+                  nombre="estrella"
+                  size={16}
+                  color={colores.primario}
+                  relleno
+                />
+                <Text style={styles.valorMetrica}>
+                  {(perfil?.calificacion_promedio ?? 5.0).toFixed(1)}
+                </Text>
+              </View>
               <Text style={styles.etiquetaMetrica}>Calificación</Text>
             </View>
             <View style={[styles.cardMetrica, sombras.suave]}>
               <View style={styles.filaEstadoMetrica}>
-                <View
-                  style={[
-                    styles.puntoEstado,
-                    {
-                      backgroundColor: perfil?.telefono_verificado
-                        ? colores.exito
-                        : colores.accent,
-                    },
-                  ]}
+                <Icono
+                  nombre={perfil?.telefono_verificado ? 'escudo' : 'alerta'}
+                  size={16}
+                  color={
+                    perfil?.telefono_verificado
+                      ? colores.acentoOscuro
+                      : colores.advertencia
+                  }
                 />
                 <Text style={styles.valorMetrica}>
                   {perfil?.telefono_verificado ? 'Verificado' : 'Pendiente'}
@@ -128,10 +139,10 @@ export default function PantallaPerfilPasajero() {
             </View>
           </View>
 
-          {/* Sección de Validación Telefónica contra números falsos */}
+          {/* Sección de Validación Telefónica */}
           <SeccionVerificacionTelefono perfil={perfil} />
 
-          {/* Acceso directo a la app de Conductor */}
+          {/* Acceso directo a Haku Ride Conductor */}
           <TarjetaCambioApp
             destino="conductor"
             urlTienda={process.env.EXPO_PUBLIC_CONDUCTOR_STORE_URL}
@@ -141,6 +152,7 @@ export default function PantallaPerfilPasajero() {
           <Button
             label="Cerrar Sesión"
             variante="peligro"
+            icono={<Icono nombre="salir" size={17} color="#FFFFFF" />}
             onPress={handleCerrarSesion}
             cargando={cerrandoSesion}
             estilo={styles.botonSalir}
@@ -159,19 +171,19 @@ const styles = StyleSheet.create({
   cabeceraSuperior: {
     paddingHorizontal: 20,
     paddingBottom: 14,
-    backgroundColor: colores.fondo,
+    backgroundColor: colores.secundario,
     borderBottomWidth: 1,
-    borderBottomColor: colores.borde,
+    borderBottomColor: colores.secundarioMedio,
   },
   tituloPantalla: {
     fontSize: 22,
     fontWeight: '800',
-    color: colores.texto,
+    color: '#FFFFFF',
     letterSpacing: -0.3,
   },
   subtituloPantalla: {
     fontSize: 13,
-    color: colores.textoSuave,
+    color: 'rgba(247, 248, 250, 0.78)',
     marginTop: 2,
   },
   contenido: {
@@ -197,21 +209,23 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: colores.primario,
+    backgroundColor: colores.secundario,
+    borderWidth: 2,
+    borderColor: colores.primario,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textoAvatar: {
-    color: colores.fondo,
+    color: colores.primario,
     fontSize: 22,
-    fontWeight: '800',
+    fontWeight: '900',
   },
   infoUsuario: {
     flex: 1,
   },
   nombre: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '800',
     color: colores.texto,
   },
   email: {
@@ -222,7 +236,7 @@ const styles = StyleSheet.create({
   badgeRol: {
     backgroundColor: colores.primarioSuave,
     alignSelf: 'flex-start',
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: radios.sm - 2,
     marginTop: 6,
@@ -230,10 +244,10 @@ const styles = StyleSheet.create({
     borderColor: colores.primarioBorde,
   },
   textoBadgeRol: {
-    color: colores.primario,
+    color: colores.secundario,
     fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
   },
   filaMetricas: {
     flexDirection: 'row',
@@ -253,14 +267,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  puntoEstado: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  estrellaDorada: {
-    color: '#F59E0B',
   },
   valorMetrica: {
     fontSize: 17,

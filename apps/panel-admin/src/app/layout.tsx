@@ -3,15 +3,15 @@ import '../styles/globals.css';
 import { AuthProvider } from '../lib/authContext';
 
 export const metadata: Metadata = {
-  title: 'Taxi HVCA — Tu viaje seguro y a precio justo en Huancavelica',
+  title: 'Haku Ride — Muévete seguro y a precio justo en Huancavelica',
   description:
-    'Pide taxi o afíliate como conductor en Huancavelica. Negocia tu tarifa libremente, viaja con GPS en tiempo real y choferes 100% verificados.',
+    'Pide tu Haku Ride o afíliate como conductor en Huancavelica. Negocia tu tarifa libremente, viaja con GPS en tiempo real y conductores 100% verificados.',
   keywords: [
+    'haku ride',
+    'haku ride huancavelica',
     'taxi huancavelica',
-    'taxi hvca',
-    'app taxi huancavelica',
+    'app movilidad huancavelica',
     'conductores huancavelica',
-    'viajes huancavelica',
   ],
 };
 
@@ -22,7 +22,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="es" className="dark">
-      <body className="bg-[#0B0F19] text-gray-100 antialiased selection:bg-emerald-500 selection:text-white">
+      <body className="bg-[#091A15] text-[#F7F8FA] antialiased selection:bg-[#FFB800] selection:text-[#0F2922]">
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>

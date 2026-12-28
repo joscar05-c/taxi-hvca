@@ -3,8 +3,11 @@
 @tailwind utilities;
 
 :root {
-  --background: #0b0f19;
-  --foreground: #f9fafb;
+  --background: #091a15;
+  --foreground: #f7f8fa;
+  --haku-inti: #ffb800;
+  --haku-ande: #0f2922;
+  --haku-teal: #00c2a8;
 }
 
 body {
@@ -22,29 +25,29 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(17, 24, 39, 0.5);
+  background: rgba(15, 41, 34, 0.55);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(75, 85, 99, 0.5);
+  background: rgba(0, 194, 168, 0.35);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(107, 114, 128, 0.8);
+  background: rgba(0, 194, 168, 0.6);
 }
 
-/* Glassmorphism helpers */
+/* Glassmorphism helpers con identidad Verde Ande Oscuro */
 .glass-panel {
-  background: rgba(17, 24, 39, 0.7);
+  background: rgba(15, 41, 34, 0.72);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(0, 194, 168, 0.14);
 }
 
 .glass-card {
-  background: rgba(31, 41, 55, 0.5);
+  background: rgba(23, 60, 50, 0.52);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }

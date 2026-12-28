@@ -216,7 +216,7 @@ export function BuscadorDireccionesModal({
               style={styles.botonVolver}
               accessibilityLabel="Cerrar buscador"
             >
-              <Text style={styles.textoVolver}>←</Text>
+              <Icono nombre="flechaIzquierda" size={20} color={colores.texto} />
             </Pressable>
             <Text style={styles.titulo}>
               {tipo === 'origen' ? '¿Dónde te recogemos?' : '¿A dónde vas?'}
@@ -245,7 +245,7 @@ export function BuscadorDireccionesModal({
               style={styles.input}
             />
             {buscando ? (
-              <ActivityIndicator size="small" color={colores.primario} />
+              <ActivityIndicator size="small" color={colores.acentoOscuro} />
             ) : consulta.length > 0 ? (
               <Pressable
                 onPress={() => setConsulta('')}
@@ -253,7 +253,7 @@ export function BuscadorDireccionesModal({
                 style={styles.botonLimpiar}
                 accessibilityLabel="Limpiar búsqueda"
               >
-                <Text style={styles.textoLimpiar}>×</Text>
+                <Icono nombre="cerrar" size={14} color={colores.textoSecundario} />
               </Pressable>
             ) : (
               <Icono nombre="lupa" size={18} color={colores.textoSuave} />
@@ -269,7 +269,7 @@ export function BuscadorDireccionesModal({
             ]}
           >
             <View style={styles.iconoElegirMapa}>
-              <Icono nombre="mapa" size={17} color={colores.primario} activo />
+              <Icono nombre="mapa" size={17} color={colores.secundario} activo />
             </View>
             <Text style={styles.textoElegirMapa}>
               Fijar ubicación manualmente en el mapa
@@ -343,7 +343,7 @@ export function BuscadorDireccionesModal({
               >
                 <View style={styles.iconoSugerencia}>
                   {cargandoItem ? (
-                    <ActivityIndicator size="small" color={colores.primario} />
+                    <ActivityIndicator size="small" color={colores.secundario} />
                   ) : (
                     <Icono nombre="mapa" size={18} color={colores.textoSecundario} />
                   )}
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     borderWidth: 1.5,
-    borderColor: colores.primario,
+    borderColor: colores.acento,
     borderRadius: radios.md,
     backgroundColor: colores.fondo,
     paddingHorizontal: 12,
@@ -425,11 +425,13 @@ const styles = StyleSheet.create({
   },
   puntoOrigen: {
     borderRadius: 5,
-    backgroundColor: colores.exito,
+    backgroundColor: colores.acento,
   },
   puntoDestino: {
     borderRadius: 3,
-    backgroundColor: colores.peligro,
+    backgroundColor: colores.primario,
+    borderWidth: 1.5,
+    borderColor: colores.secundario,
   },
   input: {
     flex: 1,
@@ -474,7 +476,7 @@ const styles = StyleSheet.create({
   textoElegirMapa: {
     fontSize: 13,
     fontWeight: '700',
-    color: colores.primario,
+    color: colores.secundario,
   },
   bannerError: {
     marginHorizontal: 16,
@@ -551,7 +553,7 @@ const styles = StyleSheet.create({
   distanciaSugerencia: {
     fontSize: 12,
     fontWeight: '700',
-    color: colores.primario,
+    color: colores.acentoOscuro,
   },
   cajaVacio: {
     backgroundColor: colores.fondo,
@@ -583,8 +585,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   textoBotonVacioMapa: {
-    color: colores.fondo,
+    color: colores.secundario,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
   },
 });

@@ -15,30 +15,30 @@ const SLIDES_CONDUCTOR: OnboardingSlide[] = [
     etiqueta: 'Radar en vivo',
     titulo: 'Conéctate cuando tú decidas',
     descripcion:
-      'Activa tu estado disponible y recibe al instante solicitudes de pasajeros en toda Huancavelica.',
-    icono: '🧭',
-    colorFondoIcono: '#EFF6FF',
-    colorAcento: '#1A3A8F',
+      'Activa tu estado disponible en Haku Ride Conductor y recibe solicitudes de pasajeros en toda Huancavelica.',
+    icono: 'brujula',
+    colorFondoIcono: colores.acentoSuave,
+    colorAcento: colores.acentoOscuro,
   },
   {
     id: 'conductor-ofertas',
     etiqueta: 'Control total',
     titulo: 'Envía tu oferta al instante',
     descripcion:
-      'Revisa origen, destino y tarifa sugerida antes de aceptar o enviar tu contraoferta.',
-    icono: '⚡',
-    colorFondoIcono: '#FEF3C7',
-    colorAcento: '#B45309',
+      'Revisa origen, destino y tarifa sugerida antes de aceptar o enviar tu contraoferta con total claridad.',
+    icono: 'rayo',
+    colorFondoIcono: colores.primarioSuave,
+    colorAcento: colores.secundario,
   },
   {
     id: 'conductor-documentos',
     etiqueta: 'Confianza',
     titulo: 'Perfil y documentos en regla',
     descripcion:
-      'Valida tu celular y registra tu vehículo y brevete para brindar más seguridad y concretar más viajes.',
-    icono: '🪪',
-    colorFondoIcono: '#ECFDF5',
-    colorAcento: '#15803D',
+      'Valida tu celular y registra tu vehículo, DNI, brevete y SOAT para brindar seguridad y concretar más carreras.',
+    icono: 'credencial',
+    colorFondoIcono: colores.secundarioSuave,
+    colorAcento: colores.secundario,
   },
 ];
 
@@ -54,7 +54,7 @@ export default function PantallaInicialConductor() {
   if (cargando) {
     return (
       <View style={styles.cargando}>
-        <ActivityIndicator size="large" color={colores.primario} />
+        <ActivityIndicator size="large" color={colores.secundario} />
       </View>
     );
   }
@@ -78,7 +78,7 @@ export default function PantallaInicialConductor() {
 const styles = StyleSheet.create({
   cargando: {
     flex: 1,
-    backgroundColor: colores.fondo,
+    backgroundColor: colores.superficie,
     alignItems: 'center',
     justifyContent: 'center',
   },

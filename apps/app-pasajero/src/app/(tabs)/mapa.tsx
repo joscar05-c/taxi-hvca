@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   KeyboardAvoidingView,
   Linking,
@@ -36,7 +35,9 @@ import {
   radios,
   sombras,
   useAuth,
+  useDialog,
   useForegroundLocation,
+  useToast,
   viajesRepository,
   type ConfiguracionTarifas,
   type Coordenadas,
@@ -127,6 +128,8 @@ export default function PantallaMapa() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { perfil, sesion } = useAuth();
+  const dialog = useDialog();
+  const toast = useToast();
   const {
     coords,
     status: gpsStatus,
@@ -652,17 +655,21 @@ export default function PantallaMapa() {
     if (!originCoords || !sesion?.user) return;
 
     if (!perfil?.telefono_verificado) {
-      Alert.alert(
-        'Verificación Obligatoria',
-        'Por seguridad de todos los usuarios, debes verificar tu número de celular con el código SMS antes de solicitar un taxi.',
-        [
-          { text: 'Cancelar', style: 'cancel' },
+      dialog.mostrar({
+        tipo: 'advertencia',
+        icono: 'escudo',
+        titulo: 'Verificación obligatoria',
+        mensaje:
+          'Por seguridad de todos en Haku Ride, debes verificar tu número de celular por SMS antes de solicitar un taxi.',
+        botones: [
+          { texto: 'Cancelar', variante: 'secundario' },
           {
-            text: 'Verificar en Perfil',
+            texto: 'Verificar en Perfil',
+            variante: 'primario',
             onPress: () => router.push('/(tabs)/perfil'),
           },
         ],
-      );
+      });
       return;
     }
 
@@ -778,7 +785,10 @@ export default function PantallaMapa() {
   async function llamarConductor() {
     const tel = perfilConductor?.telefono?.trim();
     if (!tel) {
-      Alert.alert('Sin teléfono', 'El conductor no tiene un teléfono registrado.');
+      toast.advertencia(
+        'Sin teléfono',
+        'El conductor no tiene un teléfono registrado.',
+      );
       return;
     }
     const url = `tel:${tel.replace(/\s+/g, '')}`;
@@ -786,18 +796,27 @@ export default function PantallaMapa() {
     if (puede) {
       await Linking.openURL(url);
     } else {
-      Alert.alert('Teléfono del conductor', tel);
+      dialog.mostrar({
+        tipo: 'info',
+        icono: 'telefono',
+        titulo: 'Teléfono del conductor',
+        mensaje: tel,
+        botones: [{ texto: 'Entendido', variante: 'primario' }],
+      });
     }
   }
 
   async function abrirWhatsAppConductor() {
     const numero = normalizarTelefonoWhatsApp(perfilConductor?.telefono ?? '');
     if (!numero) {
-      Alert.alert('Sin WhatsApp', 'El conductor no tiene un celular válido.');
+      toast.advertencia(
+        'Sin WhatsApp',
+        'El conductor no tiene un celular válido.',
+      );
       return;
     }
     const msg = encodeURIComponent(
-      `Hola ${perfilConductor?.nombre ?? ''}, soy tu pasajero de Taxi HVCA.`,
+      `Hola ${perfilConductor?.nombre ?? ''}, soy tu pasajero de Haku Ride.`,
     );
     await Linking.openURL(`https://wa.me/${numero}?text=${msg}`);
   }
@@ -812,7 +831,7 @@ export default function PantallaMapa() {
       `${viajeAceptado.destino_lat.toFixed(4)}, ${viajeAceptado.destino_lng.toFixed(4)}`;
     const linkMaps = `https://www.google.com/maps/dir/?api=1&origin=${viajeAceptado.origen_lat},${viajeAceptado.origen_lng}&destination=${viajeAceptado.destino_lat},${viajeAceptado.destino_lng}`;
     await Share.share({
-      message: `Estoy viajando con Taxi HVCA.\nConductor: ${perfilConductor?.nombre ?? 'Asignado'} (${perfilConductor?.vehiculo ?? 'Vehículo'})\nOrigen: ${orig}\nDestino: ${dest}\nSeguir ruta: ${linkMaps}`,
+      message: `Estoy viajando con Haku Ride.\nConductor: ${perfilConductor?.nombre ?? 'Asignado'} (${perfilConductor?.vehiculo ?? 'Vehículo'})\nOrigen: ${orig}\nDestino: ${dest}\nSeguir ruta: ${linkMaps}`,
     });
   }
 
@@ -829,7 +848,10 @@ export default function PantallaMapa() {
         estrellas: estrellasSeleccionadas,
       });
       setCalificacionEnviada(true);
-      setMensaje('¡Gracias por calificar tu viaje!');
+      toast.exito(
+        '¡Gracias por calificar!',
+        `Enviaste ${estrellasSeleccionadas} de 5 estrellas a tu conductor.`,
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo enviar la calificación.');
     } finally {
@@ -993,7 +1015,7 @@ export default function PantallaMapa() {
           {puntoOrigenMapa && puntoDestinoMapa ? (
             <Polyline
               coordinates={[puntoOrigenMapa, puntoDestinoMapa]}
-              strokeColor={colores.primario}
+              strokeColor={colores.acento}
               strokeWidth={4}
             />
           ) : null}
@@ -1003,7 +1025,7 @@ export default function PantallaMapa() {
               coordinate={coordsConductor}
               title={perfilConductor?.nombre ?? 'Tu conductor'}
               description={perfilConductor?.vehiculo ?? 'Ubicación en tiempo real'}
-              pinColor="#F59E0B"
+              pinColor={colores.primario}
             />
           ) : null}
 
@@ -1014,7 +1036,7 @@ export default function PantallaMapa() {
             viajeAceptado?.estado === 'en_camino_origen') ? (
             <Polyline
               coordinates={[coordsConductor, puntoOrigenMapa]}
-              strokeColor="#F59E0B"
+              strokeColor={colores.primario}
               strokeWidth={3}
               lineDashPattern={[6, 4]}
             />
@@ -1024,7 +1046,7 @@ export default function PantallaMapa() {
         <View style={styles.estadoOverlay}>
           {gpsLoading || !viajeVerificado ? (
             <>
-              <ActivityIndicator size="large" color={colores.primario} />
+              <ActivityIndicator size="large" color={colores.secundario} />
               <Text style={styles.estadoTexto}>Ubicándote en Huancavelica...</Text>
             </>
           ) : (
@@ -1133,7 +1155,7 @@ export default function PantallaMapa() {
           ]}
           accessibilityLabel={enViaje ? 'Centrar mapa en el viaje' : 'Ir a mi ubicación'}
         >
-          <Icono nombre="objetivo" size={18} color={colores.primario} />
+          <Icono nombre="objetivo" size={18} color={colores.secundario} />
           <Text style={styles.botonUbicacionTexto}>
             {enViaje ? 'Centrar' : 'Mi ubicación'}
           </Text>
@@ -1193,7 +1215,7 @@ export default function PantallaMapa() {
                     <Button
                       label="Usar GPS"
                       variante="secundario"
-                      icono={<Icono nombre="objetivo" size={16} color={colores.primario} />}
+                      icono={<Icono nombre="objetivo" size={16} color={colores.secundario} />}
                       onPress={() => void usarMiGpsComoOrigen()}
                       estilo={styles.botonMitad}
                     />
@@ -1213,7 +1235,7 @@ export default function PantallaMapa() {
                     accessibilityRole="button"
                     accessibilityLabel="Buscar dirección de destino"
                   >
-                    <Icono nombre="lupa" size={18} color={colores.primario} />
+                    <Icono nombre="lupa" size={18} color={colores.secundario} />
                     <Text style={styles.placeholderBuscador} numberOfLines={1}>
                       Buscar calle, lugar o dirección...
                     </Text>
@@ -1416,7 +1438,7 @@ export default function PantallaMapa() {
               <>
                 <View style={styles.cabeceraBuscando}>
                   <View style={styles.filaTituloBuscando}>
-                    <ActivityIndicator size="small" color={colores.primario} />
+                    <ActivityIndicator size="small" color={colores.acentoOscuro} />
                     <Text style={styles.buscando}>Buscando conductores...</Text>
                   </View>
                   <View style={styles.pillPrecioOfrecido}>
@@ -1488,9 +1510,17 @@ export default function PantallaMapa() {
                               <Text style={styles.ofertaTitulo} numberOfLines={1}>
                                 {nombreCond}
                               </Text>
-                              <Text style={styles.ofertaRating}>
-                                ★ {ratingCond.toFixed(1)}
-                              </Text>
+                              <View style={styles.filaRating}>
+                                <Icono
+                                  nombre="estrella"
+                                  size={12}
+                                  color={colores.primario}
+                                  relleno
+                                />
+                                <Text style={styles.ofertaRating}>
+                                  {ratingCond.toFixed(1)}
+                                </Text>
+                              </View>
                             </View>
                             <Text style={styles.ofertaVehiculo} numberOfLines={1}>
                               {vehiculoCond}
@@ -1633,7 +1663,7 @@ export default function PantallaMapa() {
             viajeAceptado.estado !== 'completado' &&
             viajeAceptado.estado !== 'cancelada' ? (
               <View style={styles.badgeEtaConductor}>
-                <Icono nombre="taxi" size={16} color={colores.primario} />
+                <Icono nombre="taxi" size={16} color={colores.acentoOscuro} />
                 <Text style={styles.textoEtaConductor}>
                   A ~{infoConductorViaje.minutos} min ({infoConductorViaje.km.toFixed(1)} km){' '}
                   {infoConductorViaje.haciaDestino
@@ -1656,9 +1686,17 @@ export default function PantallaMapa() {
                     {perfilConductor?.nombre ?? 'Conductor asignado'}
                   </Text>
                   {perfilConductor ? (
-                    <Text style={styles.ratingConductor}>
-                      ★ {perfilConductor.calificacion_promedio.toFixed(1)}
-                    </Text>
+                    <View style={styles.filaRating}>
+                      <Icono
+                        nombre="estrella"
+                        size={12}
+                        color={colores.primario}
+                        relleno
+                      />
+                      <Text style={styles.ratingConductor}>
+                        {perfilConductor.calificacion_promedio.toFixed(1)}
+                      </Text>
+                    </View>
                   ) : null}
                 </View>
                 <Text style={styles.vehiculoConductor} numberOfLines={1}>
@@ -1718,17 +1756,18 @@ export default function PantallaMapa() {
                       key={estrella}
                       onPress={() => setEstrellasSeleccionadas(estrella)}
                       style={styles.botonEstrella}
+                      accessibilityLabel={`${estrella} estrellas`}
                     >
-                      <Text
-                        style={[
-                          styles.iconoEstrella,
+                      <Icono
+                        nombre="estrella"
+                        size={28}
+                        color={
                           estrella <= estrellasSeleccionadas
-                            ? styles.estrellaActiva
-                            : styles.estrellaInactiva,
-                        ]}
-                      >
-                        ★
-                      </Text>
+                            ? colores.primario
+                            : colores.borde
+                        }
+                        relleno={estrella <= estrellasSeleccionadas}
+                      />
                     </Pressable>
                   ))}
                 </View>
@@ -1861,16 +1900,16 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   pinCirculoOrigen: {
-    backgroundColor: colores.exito,
+    backgroundColor: colores.acento,
   },
   pinCirculoDestino: {
-    backgroundColor: colores.peligro,
+    backgroundColor: colores.primario,
   },
   pinPunto: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: colores.fondo,
+    backgroundColor: colores.secundario,
   },
   pinTriangulo: {
     width: 0,
@@ -1885,10 +1924,10 @@ const styles = StyleSheet.create({
     marginTop: -2,
   },
   pinTrianguloOrigen: {
-    borderTopColor: colores.exito,
+    borderTopColor: colores.acento,
   },
   pinTrianguloDestino: {
-    borderTopColor: colores.peligro,
+    borderTopColor: colores.primario,
   },
   /* Controles superiores */
   barraSuperiorFlotante: {
@@ -1936,9 +1975,9 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.97 }],
   },
   botonUbicacionTexto: {
-    color: colores.primario,
+    color: colores.secundario,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   /* Bottom Sheet */
   keyboardBottom: {
@@ -1990,16 +2029,16 @@ const styles = StyleSheet.create({
     color: colores.textoSecundario,
   },
   bannerInfo: {
-    backgroundColor: colores.primarioSuave,
+    backgroundColor: colores.acentoSuave,
     borderRadius: radios.sm + 2,
     paddingHorizontal: 12,
     paddingVertical: 8,
     marginBottom: 10,
   },
   textoBannerInfo: {
-    color: colores.primario,
+    color: colores.acentoOscuro,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   bannerError: {
     backgroundColor: colores.peligroSuave,
@@ -2065,7 +2104,7 @@ const styles = StyleSheet.create({
   etiquetaPreviaPin: {
     fontSize: 11,
     fontWeight: '700',
-    color: colores.primario,
+    color: colores.acentoOscuro,
     marginBottom: 1,
   },
   textoPreviaPin: {
@@ -2074,9 +2113,9 @@ const styles = StyleSheet.create({
     color: colores.texto,
   },
   enlaceCambiar: {
-    color: colores.primario,
+    color: colores.secundario,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   scrollDestinos: {
     marginBottom: 12,
@@ -2185,9 +2224,9 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   textoChipSugerida: {
-    color: colores.primario,
+    color: colores.secundario,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   filaControlTarifa: {
     flexDirection: 'row',
@@ -2226,7 +2265,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   cajaTarifaEnfocada: {
-    borderColor: colores.primario,
+    borderColor: colores.acento,
     backgroundColor: colores.fondo,
   },
   prefijoMoneda: {
@@ -2289,7 +2328,7 @@ const styles = StyleSheet.create({
   textoPrecioOfrecido: {
     fontSize: 13,
     fontWeight: '800',
-    color: colores.primario,
+    color: colores.secundario,
   },
   resumenRutaBuscando: {
     backgroundColor: colores.superficie,
@@ -2332,9 +2371,9 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: colores.primarioSuave,
-    borderWidth: 1,
-    borderColor: colores.primarioBorde,
+    backgroundColor: colores.secundario,
+    borderWidth: 1.5,
+    borderColor: colores.primario,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2352,6 +2391,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 6,
   },
+  filaRating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
   ofertaTitulo: {
     flex: 1,
     fontSize: 14,
@@ -2361,7 +2405,7 @@ const styles = StyleSheet.create({
   ofertaRating: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#D97706',
+    color: colores.advertenciaOscuro,
   },
   ofertaVehiculo: {
     fontSize: 12,
@@ -2371,7 +2415,7 @@ const styles = StyleSheet.create({
   ofertaPrecio: {
     fontSize: 16,
     fontWeight: '800',
-    color: colores.primario,
+    color: colores.secundario,
     marginTop: 3,
   },
   botonAceptar: {
@@ -2401,7 +2445,7 @@ const styles = StyleSheet.create({
     backgroundColor: colores.borde,
   },
   lineaPasoActiva: {
-    backgroundColor: colores.primario,
+    backgroundColor: colores.acento,
   },
   lineaPasoEspaciador: {
     flex: 1,
@@ -2418,11 +2462,11 @@ const styles = StyleSheet.create({
   },
   nodoPasoActivo: {
     backgroundColor: colores.primario,
-    borderColor: colores.primario,
+    borderColor: colores.secundario,
   },
   nodoPasoCompletado: {
-    backgroundColor: colores.exito,
-    borderColor: colores.exito,
+    backgroundColor: colores.acento,
+    borderColor: colores.acento,
   },
   numeroPaso: {
     fontSize: 11,
@@ -2430,7 +2474,7 @@ const styles = StyleSheet.create({
     color: colores.textoSuave,
   },
   numeroPasoActivo: {
-    color: colores.fondo,
+    color: colores.secundario,
   },
   labelPaso: {
     fontSize: 11,
@@ -2462,9 +2506,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: colores.primarioSuave,
+    backgroundColor: colores.acentoSuave,
     borderWidth: 1,
-    borderColor: colores.primarioBorde,
+    borderColor: colores.acentoBorde,
     borderRadius: radios.md,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -2473,7 +2517,7 @@ const styles = StyleSheet.create({
   textoEtaConductor: {
     fontSize: 13,
     fontWeight: '700',
-    color: colores.primario,
+    color: colores.acentoOscuro,
   },
   cardConductorViaje: {
     flexDirection: 'row',
@@ -2490,12 +2534,14 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: colores.primario,
+    backgroundColor: colores.secundario,
+    borderWidth: 1.5,
+    borderColor: colores.primario,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textoAvatarConductor: {
-    color: colores.fondo,
+    color: colores.primario,
     fontSize: 15,
     fontWeight: '800',
   },
@@ -2513,7 +2559,7 @@ const styles = StyleSheet.create({
   ratingConductor: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#D97706',
+    color: colores.advertenciaOscuro,
   },
   vehiculoConductor: {
     fontSize: 12,
@@ -2531,7 +2577,7 @@ const styles = StyleSheet.create({
   textoPrecioFinal: {
     fontSize: 14,
     fontWeight: '800',
-    color: colores.primario,
+    color: colores.secundario,
   },
   filaContactoViaje: {
     flexDirection: 'row',
@@ -2547,12 +2593,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   botonLlamar: {
-    backgroundColor: colores.primarioSuave,
-    borderColor: colores.primarioBorde,
+    backgroundColor: colores.secundarioSuave,
+    borderColor: colores.secundarioBorde,
   },
   botonWhatsApp: {
-    backgroundColor: colores.exitoSuave,
-    borderColor: colores.exitoBorde,
+    backgroundColor: colores.acentoSuave,
+    borderColor: colores.acentoBorde,
   },
   textoContacto: {
     fontSize: 13,
@@ -2560,10 +2606,10 @@ const styles = StyleSheet.create({
     color: colores.textoSecundario,
   },
   textoLlamar: {
-    color: colores.primario,
+    color: colores.secundario,
   },
   textoWhatsApp: {
-    color: colores.exitoOscuro,
+    color: colores.acentoOscuro,
   },
   cajaCalificacion: {
     marginTop: 4,

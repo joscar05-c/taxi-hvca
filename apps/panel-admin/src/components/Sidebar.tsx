@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 
 import { useAuth } from '../lib/authContext';
+import { LogoHakuWeb } from './LogoHakuWeb';
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -29,21 +30,21 @@ export function Sidebar() {
   ];
 
   return (
-    <aside className="fixed left-0 top-0 bottom-0 z-40 flex w-72 flex-col justify-between border-r border-gray-800 bg-[#0B0F19]/95 backdrop-blur-xl">
+    <aside className="fixed left-0 top-0 bottom-0 z-40 flex w-72 flex-col justify-between border-r border-[#00C2A8]/15 bg-[#091A15]/95 backdrop-blur-xl">
       {/* Brand header */}
       <div className="p-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 text-white shadow-lg shadow-emerald-500/20">
-            <Car className="h-6 w-6" />
-          </div>
+          <LogoHakuWeb size={44} variant="inti" className="shadow-lg shadow-[#FFB800]/15 rounded-xl" />
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-lg font-bold tracking-tight text-white">Taxi HVCA</h1>
-              <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-500/20">
+              <h1 className="text-lg font-extrabold tracking-tight text-white">
+                Haku <span className="text-[#FFB800]">Ride</span>
+              </h1>
+              <span className="rounded bg-[#00C2A8]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#00C2A8] border border-[#00C2A8]/30">
                 ADMIN
               </span>
             </div>
-            <p className="text-xs text-gray-400">Panel de Control</p>
+            <p className="text-xs text-gray-400">Consola de Control</p>
           </div>
         </div>
 
@@ -104,7 +105,7 @@ export function Sidebar() {
               {profile?.nombre || user?.displayName || 'Administrador'}
             </p>
             <p className="truncate text-xs text-gray-400">
-              {user?.email || 'admin@taxihvca.com'}
+              {user?.email || 'admin@hakuride.pe'}
             </p>
           </div>
 

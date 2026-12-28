@@ -216,7 +216,7 @@ function VerificarTelefonoContenido() {
             <CheckCircle2 className="mx-auto mb-2 h-6 w-6 text-emerald-400" />
             <p className="font-bold">¡Código SMS enviado!</p>
             <p className="mt-1 text-gray-300">
-              Regresando automáticamente a Taxi HVCA para ingresar tu código...
+              Regresando automáticamente a Haku Ride para ingresar tu código...
             </p>
           </div>
           <a

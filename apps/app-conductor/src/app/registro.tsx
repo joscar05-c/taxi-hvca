@@ -111,7 +111,7 @@ export default function PantallaRegistro() {
             <CabeceraAuth
               rol="conductor"
               titulo="Crea tu cuenta"
-              subtitulo="Regístrate como conductor para trabajar en Huancavelica."
+              subtitulo="Afíliate a Haku Ride Conductor y genera ingresos en Huancavelica."
             />
 
             <BotonGoogle
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
   },
   enlace: {
     fontSize: 14,
-    color: colores.primario,
-    fontWeight: '700',
+    color: colores.secundario,
+    fontWeight: '800',
   },
 });

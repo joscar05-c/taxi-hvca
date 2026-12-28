@@ -1,30 +1,74 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
-/** Paleta central de la marca. Los componentes la consumen vía StyleSheet.create. */
+/** Identidad comercial oficial de la marca. */
+export const MARCA = {
+  nombre: 'Haku Ride',
+  nombreCorto: 'Haku',
+  nombrePasajero: 'Haku Ride',
+  nombreConductor: 'Haku Ride Conductor',
+  lema: 'Muévete seguro por Huancavelica',
+} as const;
+
+/**
+ * Paleta oficial de Haku Ride:
+ * - Primario: Amarillo Inti (#FFB800)
+ * - Secundario: Verde Ande Oscuro (#0F2922)
+ * - Acento: Teal Eléctrico (#00C2A8)
+ * - Base: Humo Claro (#F7F8FA)
+ * - Texto / Neutro: Grafito (#1E2421)
+ */
 export const colores = {
-  primario: '#1A3A8F',
-  primarioOscuro: '#132C6E',
-  primarioSuave: '#EFF6FF',
-  primarioBorde: '#BFDBFE',
-  accent: '#FFC107',
-  accentSuave: '#FEF3C7',
+  // Primario — Amarillo Inti
+  primario: '#FFB800',
+  primarioOscuro: '#E0A100',
+  primarioSuave: '#FFF8E1',
+  primarioBorde: '#FFE082',
+  textoSobrePrimario: '#0F2922',
+
+  // Secundario — Verde Ande Oscuro
+  secundario: '#0F2922',
+  secundarioOscuro: '#091A15',
+  secundarioMedio: '#173C32',
+  secundarioSuave: '#E6F0EC',
+  secundarioBorde: '#BDD4CB',
+
+  // Acento — Teal Eléctrico
+  acento: '#00C2A8',
+  acentoOscuro: '#008F7A',
+  acentoSuave: '#E6FBF8',
+  acentoBorde: '#8CEAE0',
+
+  // Alias retrocompatibles para componentes existentes
+  accent: '#FFB800',
+  accentSuave: '#FFF8E1',
   accentOscuro: '#92400E',
+
+  // Base (Claro) — Humo Claro y tarjetas
   fondo: '#FFFFFF',
-  superficie: '#F8FAFC',
-  superficieSecundaria: '#F1F5F9',
-  texto: '#111827',
-  textoSecundario: '#374151',
-  textoSuave: '#6B7280',
-  borde: '#E5E7EB',
-  bordeSuave: '#F1F5F9',
+  superficie: '#F7F8FA',
+  superficieSecundaria: '#EEF1F4',
+
+  // Texto / Neutro — Grafito
+  texto: '#1E2421',
+  textoSecundario: '#46524C',
+  textoSuave: '#6B7872',
+  borde: '#DCE2DF',
+  bordeSuave: '#EEF1F4',
+
+  // Semánticos
   peligro: '#DC2626',
-  peligroSuave: '#FEE2E2',
+  peligroSuave: '#FEF2F2',
   peligroOscuro: '#991B1B',
-  exito: '#16A34A',
-  exitoSuave: '#DCFCE7',
-  exitoOscuro: '#166534',
-  exitoBorde: '#86EFAC',
+  peligroBorde: '#FCA5A5',
+  exito: '#00A890',
+  exitoSuave: '#E6FBF8',
+  exitoOscuro: '#006B5C',
+  exitoBorde: '#8CEAE0',
+  advertencia: '#D97706',
+  advertenciaSuave: '#FFFBEB',
+  advertenciaOscuro: '#92400E',
+  advertenciaBorde: '#FCD34D',
 } as const;
 
 export const radios = {
@@ -32,29 +76,37 @@ export const radios = {
   md: 12,
   lg: 16,
   xl: 20,
+  xxl: 24,
   pill: 999,
 } as const;
 
-export const sombras: { suave: ViewStyle; media: ViewStyle } = {
+export const sombras: { suave: ViewStyle; media: ViewStyle; fuerte: ViewStyle } = {
   suave: {
-    shadowColor: '#0F172A',
+    shadowColor: '#0F2922',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.07,
     shadowRadius: 8,
     elevation: 2,
   },
   media: {
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 4,
+    shadowColor: '#0F2922',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    elevation: 5,
+  },
+  fuerte: {
+    shadowColor: '#091A15',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.22,
+    shadowRadius: 22,
+    elevation: 10,
   },
 };
 
 export function PantallaCentrada({
   children,
-  fondo = colores.fondo,
+  fondo = colores.superficie,
 }: {
   children: ReactNode;
   fondo?: string;
@@ -71,7 +123,7 @@ export function Etiqueta({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   centrado: {
     flex: 1,
-    backgroundColor: colores.fondo,
+    backgroundColor: colores.superficie,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,

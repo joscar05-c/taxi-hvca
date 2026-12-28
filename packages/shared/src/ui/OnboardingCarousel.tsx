@@ -3,7 +3,6 @@ import {
   FlatList,
   Platform,
   Pressable,
-  SafeAreaView,
   StatusBar,
   StyleSheet,
   Text,
@@ -14,14 +13,16 @@ import {
 } from 'react-native';
 
 import { Button } from './Button';
-import { colores } from './theme';
+import { Icono, type NombreIcono } from './Icono';
+import { LogoHaku } from './LogoHaku';
+import { colores, radios, sombras } from './theme';
 
 export interface OnboardingSlide {
   id: string;
   etiqueta: string;
   titulo: string;
   descripcion: string;
-  icono: string;
+  icono: NombreIcono;
   colorFondoIcono: string;
   colorAcento: string;
 }
@@ -33,7 +34,7 @@ export interface OnboardingCarouselProps {
 }
 
 /**
- * Carrusel de bienvenida deslizable de 3 pasos compartido entre las apps móviles.
+ * Carrusel de bienvenida deslizable de 3 pasos con identidad Haku Ride e íconos Lucide.
  */
 export function OnboardingCarousel({
   rol,
@@ -46,7 +47,8 @@ export function OnboardingCarousel({
   const [procesando, setProcesando] = useState(false);
 
   const esUltimoSlide = slides.length === 0 || indiceActual >= slides.length - 1;
-  const etiquetaRol = rol === 'conductor' ? 'Conductor' : 'Pasajero';
+  const esConductor = rol === 'conductor';
+  const etiquetaRol = esConductor ? 'CONDUCTOR' : 'PASAJERO';
 
   async function manejarCompletar(destino: 'login' | 'registro') {
     if (procesando) return;
@@ -73,15 +75,16 @@ export function OnboardingCarousel({
   }
 
   return (
-    <SafeAreaView style={styles.contenedor}>
-      {/* Cabecera de marca y botón omitir */}
+    <View style={styles.contenedor}>
+      {/* Cabecera de marca Haku Ride y botón omitir */}
       <View style={styles.cabecera}>
-        <View style={styles.marcaRow}>
-          <Text style={styles.marca}>TAXI HVCA</Text>
-          <View style={styles.badgeRol}>
-            <Text style={styles.textoBadgeRol}>{etiquetaRol}</Text>
-          </View>
-        </View>
+        <LogoHaku
+          size={36}
+          variante={esConductor ? 'conductor' : 'inti'}
+          mostrarTexto
+          temaTexto="oscuro"
+          subtitulo={etiquetaRol}
+        />
 
         {!esUltimoSlide ? (
           <Pressable
@@ -117,12 +120,31 @@ export function OnboardingCarousel({
           <View style={[styles.slideExterior, { width }]}>
             <View style={styles.slideInterior}>
               <View style={[styles.aroExterno, { borderColor: item.colorFondoIcono }]}>
-                <View style={[styles.circuloIcono, { backgroundColor: item.colorFondoIcono }]}>
-                  <Text style={styles.icono}>{item.icono}</Text>
+                <View
+                  style={[
+                    styles.circuloIcono,
+                    sombras.media,
+                    { backgroundColor: item.colorFondoIcono },
+                  ]}
+                >
+                  <Icono
+                    nombre={item.icono}
+                    size={54}
+                    color={item.colorAcento}
+                    strokeWidth={2}
+                  />
                 </View>
               </View>
 
-              <View style={[styles.pildoraEtiqueta, { borderColor: item.colorAcento }]}>
+              <View
+                style={[
+                  styles.pildoraEtiqueta,
+                  {
+                    borderColor: item.colorAcento,
+                    backgroundColor: item.colorFondoIcono,
+                  },
+                ]}
+              >
                 <Text style={[styles.textoEtiqueta, { color: item.colorAcento }]}>
                   {item.etiqueta}
                 </Text>
@@ -167,7 +189,7 @@ export function OnboardingCarousel({
               />
               <Button
                 label="Crear cuenta"
-                variante="secundario"
+                variante="oscuro"
                 onPress={() => void manejarCompletar('registro')}
                 deshabilitado={procesando}
                 estilo={styles.botonCompleto}
@@ -176,6 +198,13 @@ export function OnboardingCarousel({
           ) : (
             <Button
               label="Siguiente"
+              icono={
+                <Icono
+                  nombre="flechaDerecha"
+                  size={18}
+                  color={colores.textoSobrePrimario}
+                />
+              }
               onPress={avanzarSlide}
               deshabilitado={procesando}
               estilo={styles.botonCompleto}
@@ -183,15 +212,15 @@ export function OnboardingCarousel({
           )}
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   contenedor: {
     flex: 1,
-    backgroundColor: colores.fondo,
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) + 12 : 12,
+    backgroundColor: colores.superficie,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) + 14 : 52,
     paddingBottom: 28,
   },
   cabecera: {
@@ -201,38 +230,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 8,
   },
-  marcaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  marca: {
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    color: colores.primario,
-  },
-  badgeRol: {
-    backgroundColor: '#FEF3C7',
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  textoBadgeRol: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#92400E',
-  },
   botonOmitir: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radios.pill,
   },
   omitirPresionado: {
     opacity: 0.6,
   },
   textoOmitir: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
     color: colores.textoSuave,
   },
   espacioOmitir: {
@@ -266,21 +274,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  icono: {
-    fontSize: 58,
-  },
   pildoraEtiqueta: {
     borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 12,
+    borderRadius: radios.pill,
+    paddingHorizontal: 14,
     paddingVertical: 4,
     marginBottom: 14,
-    backgroundColor: colores.fondo,
   },
   textoEtiqueta: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
   titulo: {
@@ -290,10 +294,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 32,
     marginBottom: 12,
+    letterSpacing: -0.4,
   },
   descripcion: {
     fontSize: 15,
-    color: colores.textoSuave,
+    color: colores.textoSecundario,
     textAlign: 'center',
     lineHeight: 23,
     paddingHorizontal: 6,
@@ -320,16 +325,16 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   puntoActivo: {
-    width: 26,
-    backgroundColor: colores.primario,
+    width: 28,
+    backgroundColor: colores.secundario,
   },
   puntoInactivo: {
     width: 8,
-    backgroundColor: '#D1D5DB',
+    backgroundColor: colores.borde,
   },
   contadorPasos: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
     color: colores.textoSuave,
   },
   acciones: {

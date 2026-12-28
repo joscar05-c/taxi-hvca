@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Icono } from './Icono';
+import { LogoHaku } from './LogoHaku';
 import { colores, radios, sombras } from './theme';
 
 export interface CabeceraAuthProps {
@@ -10,7 +10,7 @@ export interface CabeceraAuthProps {
 }
 
 /**
- * Encabezado de marca reutilizable para pantallas de Login y Registro.
+ * Encabezado de marca Haku Ride reutilizable para pantallas de Login y Registro.
  */
 export function CabeceraAuth({ rol, titulo, subtitulo }: CabeceraAuthProps) {
   const esConductor = rol === 'conductor';
@@ -18,11 +18,17 @@ export function CabeceraAuth({ rol, titulo, subtitulo }: CabeceraAuthProps) {
   return (
     <View style={styles.contenedor}>
       <View style={styles.filaMarca}>
-        <View style={[styles.emblema, sombras.suave]}>
-          <Icono nombre="taxi" size={26} color={colores.fondo} />
+        <View style={sombras.suave}>
+          <LogoHaku
+            size={48}
+            variante={esConductor ? 'conductor' : 'inti'}
+          />
         </View>
         <View>
-          <Text style={styles.marca}>Taxi HVCA</Text>
+          <View style={styles.filaNombre}>
+            <Text style={styles.marcaHaku}>Haku</Text>
+            <Text style={styles.marcaRide}>Ride</Text>
+          </View>
           <View
             style={[
               styles.badgeRol,
@@ -35,7 +41,7 @@ export function CabeceraAuth({ rol, titulo, subtitulo }: CabeceraAuthProps) {
                 esConductor ? styles.textoConductor : styles.textoPasajero,
               ]}
             >
-              {esConductor ? 'APP CONDUCTOR' : 'APP PASAJERO'}
+              {esConductor ? 'MODO CONDUCTOR' : 'PASAJERO'}
             </Text>
           </View>
         </View>
@@ -57,19 +63,22 @@ const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 18,
   },
-  emblema: {
-    width: 48,
-    height: 48,
-    borderRadius: radios.lg - 2,
-    backgroundColor: colores.primario,
-    alignItems: 'center',
-    justifyContent: 'center',
+  filaNombre: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
   },
-  marca: {
-    fontSize: 19,
-    fontWeight: '800',
-    color: colores.texto,
-    letterSpacing: -0.3,
+  marcaHaku: {
+    fontSize: 21,
+    fontWeight: '900',
+    color: colores.secundario,
+    letterSpacing: -0.5,
+  },
+  marcaRide: {
+    fontSize: 21,
+    fontWeight: '700',
+    color: colores.acentoOscuro,
+    letterSpacing: -0.4,
   },
   badgeRol: {
     alignSelf: 'flex-start',
@@ -84,19 +93,19 @@ const styles = StyleSheet.create({
     borderColor: colores.primarioBorde,
   },
   badgeConductor: {
-    backgroundColor: colores.exitoSuave,
-    borderColor: colores.exitoBorde,
+    backgroundColor: colores.acentoSuave,
+    borderColor: colores.acentoBorde,
   },
   textoBadge: {
     fontSize: 10,
     fontWeight: '800',
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
   },
   textoPasajero: {
-    color: colores.primario,
+    color: colores.secundario,
   },
   textoConductor: {
-    color: colores.exitoOscuro,
+    color: colores.acentoOscuro,
   },
   titulo: {
     fontSize: 26,

@@ -111,7 +111,7 @@ export default function PantallaRegistro() {
             <CabeceraAuth
               rol="pasajero"
               titulo="Crea tu cuenta"
-              subtitulo="Regístrate como pasajero para moverte por Huancavelica."
+              subtitulo="Regístrate en Haku Ride para moverte seguro por Huancavelica."
             />
 
             <BotonGoogle
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
   },
   enlace: {
     fontSize: 14,
-    color: colores.primario,
-    fontWeight: '700',
+    color: colores.secundario,
+    fontWeight: '800',
   },
 });

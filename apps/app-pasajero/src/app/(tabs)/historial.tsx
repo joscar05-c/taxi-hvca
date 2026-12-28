@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -19,6 +18,7 @@ import {
   radios,
   sombras,
   useAuthStore,
+  useToast,
   viajesRepository,
   type SolicitudEstado,
   type SolicitudViaje,
@@ -33,17 +33,18 @@ function etiquetaEstado(estado: SolicitudEstado): { texto: string; bg: string; f
     case 'cancelada':
       return { texto: 'Cancelado', bg: colores.peligroSuave, fg: colores.peligroOscuro };
     case 'buscando':
-      return { texto: 'Buscando', bg: colores.accentSuave, fg: colores.accentOscuro };
+      return { texto: 'Buscando', bg: colores.primarioSuave, fg: colores.secundario };
     case 'aceptado':
     case 'en_camino_origen':
     case 'en_curso':
-      return { texto: 'En progreso', bg: colores.primarioSuave, fg: colores.primario };
+      return { texto: 'En progreso', bg: colores.acentoSuave, fg: colores.acentoOscuro };
   }
 }
 
 export default function PantallaHistorialPasajero() {
   const insets = useSafeAreaInsets();
   const { session } = useAuthStore();
+  const toast = useToast();
   const [viajes, setViajes] = useState<SolicitudViaje[]>([]);
   const [cargando, setCargando] = useState(true);
   const [calificandoId, setCalificandoId] = useState<string | null>(null);
@@ -97,10 +98,13 @@ export default function PantallaHistorialPasajero() {
         rolEvaluador: 'pasajero',
         estrellas,
       });
-      Alert.alert('¡Gracias!', `Calificaste este viaje con ${estrellas} ★`);
+      toast.exito(
+        'Calificación enviada',
+        `Calificaste este viaje con ${estrellas} de 5 estrellas.`,
+      );
     } catch (e) {
-      Alert.alert(
-        'Error',
+      toast.error(
+        'No se pudo calificar',
         e instanceof Error ? e.message : 'No se pudo registrar la calificación.',
       );
     } finally {
@@ -124,7 +128,7 @@ export default function PantallaHistorialPasajero() {
       >
         <Text style={styles.titulo}>Mis Viajes</Text>
         <Text style={styles.subtitulo}>
-          Historial en tiempo real de tus carreras en Huancavelica
+          Historial en tiempo real de tus viajes en Haku Ride
         </Text>
 
         <View style={styles.filaFiltros}>
@@ -152,13 +156,13 @@ export default function PantallaHistorialPasajero() {
 
       {cargando ? (
         <View style={styles.centrado}>
-          <ActivityIndicator size="large" color={colores.primario} />
+          <ActivityIndicator size="large" color={colores.secundario} />
           <Text style={styles.textoVacio}>Cargando tu historial...</Text>
         </View>
       ) : viajesFiltrados.length === 0 ? (
         <View style={styles.centrado}>
           <View style={styles.circuloVacio}>
-            <Icono nombre="taxi" size={32} color={colores.primario} />
+            <Icono nombre="taxi" size={32} color={colores.secundario} />
           </View>
           <Text style={styles.tituloVacio}>
             {filtro === 'todos'
@@ -168,7 +172,7 @@ export default function PantallaHistorialPasajero() {
           <Text style={styles.textoVacio}>
             {filtro === 'todos'
               ? 'Tus solicitudes y recorridos aparecerán aquí automáticamente.'
-              : 'Prueba seleccionar otro filtro para ver el resto de tus carreras.'}
+              : 'Prueba seleccionar otro filtro para ver el resto de tus viajes.'}
           </Text>
         </View>
       ) : (
@@ -228,10 +232,23 @@ export default function PantallaHistorialPasajero() {
 
                 {v.estado === 'completado' && v.conductor_id ? (
                   v.calificacion_conductor ? (
-                    <Text style={styles.calificado}>
-                      Tu calificación: {'★'.repeat(v.calificacion_conductor)} (
-                      {v.calificacion_conductor}/5)
-                    </Text>
+                    <View style={styles.filaCalificado}>
+                      <Text style={styles.calificado}>Tu calificación:</Text>
+                      <View style={styles.estrellasPequenas}>
+                        {Array.from({ length: v.calificacion_conductor }).map((_, i) => (
+                          <Icono
+                            key={i}
+                            nombre="estrella"
+                            size={13}
+                            color={colores.primario}
+                            relleno
+                          />
+                        ))}
+                      </View>
+                      <Text style={styles.calificado}>
+                        ({v.calificacion_conductor}/5)
+                      </Text>
+                    </View>
                   ) : (
                     <View style={styles.filaCalificar}>
                       <Text style={styles.textoCalificar}>Calificar conductor:</Text>
@@ -242,8 +259,14 @@ export default function PantallaHistorialPasajero() {
                             disabled={calificandoId === v.id}
                             onPress={() => void calificarDesdeHistorial(v, n)}
                             style={styles.botonEstrella}
+                            accessibilityLabel={`Calificar con ${n} estrellas`}
                           >
-                            <Text style={styles.estrella}>★</Text>
+                            <Icono
+                              nombre="estrella"
+                              size={20}
+                              color={colores.primario}
+                              relleno
+                            />
                           </Pressable>
                         ))}
                       </View>
@@ -267,19 +290,19 @@ const styles = StyleSheet.create({
   cabecera: {
     paddingHorizontal: 20,
     paddingBottom: 14,
-    backgroundColor: colores.fondo,
+    backgroundColor: colores.secundario,
     borderBottomWidth: 1,
-    borderBottomColor: colores.borde,
+    borderBottomColor: colores.secundarioMedio,
   },
   titulo: {
     fontSize: 22,
     fontWeight: '800',
-    color: colores.texto,
+    color: '#FFFFFF',
     letterSpacing: -0.3,
   },
   subtitulo: {
     fontSize: 13,
-    color: colores.textoSuave,
+    color: 'rgba(247, 248, 250, 0.78)',
     marginTop: 2,
   },
   filaFiltros: {
@@ -291,9 +314,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: radios.pill,
-    backgroundColor: colores.superficieSecundaria,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
     borderWidth: 1,
-    borderColor: colores.borde,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
   },
   chipFiltroActivo: {
     backgroundColor: colores.primario,
@@ -302,11 +325,11 @@ const styles = StyleSheet.create({
   textoChipFiltro: {
     fontSize: 12,
     fontWeight: '600',
-    color: colores.textoSecundario,
+    color: 'rgba(255, 255, 255, 0.85)',
   },
   textoChipFiltroActivo: {
-    color: colores.fondo,
-    fontWeight: '700',
+    color: colores.secundario,
+    fontWeight: '800',
   },
   centrado: {
     flex: 1,
@@ -381,18 +404,28 @@ const styles = StyleSheet.create({
   precio: {
     fontSize: 17,
     fontWeight: '800',
-    color: colores.primario,
+    color: colores.secundario,
   },
   distancia: {
     fontSize: 12,
     color: colores.textoSuave,
     fontWeight: '600',
   },
-  calificado: {
+  filaCalificado: {
     marginTop: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  estrellasPequenas: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  calificado: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#D97706',
+    color: colores.advertenciaOscuro,
   },
   filaCalificar: {
     marginTop: 8,
@@ -410,10 +443,6 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   botonEstrella: {
-    paddingHorizontal: 3,
-  },
-  estrella: {
-    fontSize: 20,
-    color: '#F59E0B',
+    padding: 3,
   },
 });

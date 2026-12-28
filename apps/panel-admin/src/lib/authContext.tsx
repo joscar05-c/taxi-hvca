@@ -178,7 +178,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setUser(null);
             setProfile(null);
             setError(
-              `Acceso denegado: El correo ${fbUser.email} no está autorizado como administrador de Taxi HVCA.`,
+              `Acceso denegado: El correo ${fbUser.email} no está autorizado como administrador de Haku Ride.`,
             );
             setLoading(false);
           }

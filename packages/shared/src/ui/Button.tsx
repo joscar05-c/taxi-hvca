@@ -13,7 +13,7 @@ import { colores, radios, sombras } from './theme';
 export interface ButtonProps {
   label: string;
   onPress: () => void;
-  variante?: 'primario' | 'secundario' | 'peligro' | 'accent';
+  variante?: 'primario' | 'oscuro' | 'secundario' | 'peligro' | 'accent' | 'acento';
   tamano?: 'sm' | 'md' | 'lg';
   icono?: ReactNode;
   deshabilitado?: boolean;
@@ -32,9 +32,19 @@ export function Button({
   estilo,
 }: ButtonProps) {
   const inactivo = deshabilitado || cargando;
-  const textoBlanco = variante === 'primario' || variante === 'peligro';
+  const textoBlanco = variante === 'oscuro' || variante === 'peligro';
   const conElevacion =
-    !inactivo && (variante === 'primario' || variante === 'accent');
+    !inactivo &&
+    (variante === 'primario' ||
+      variante === 'oscuro' ||
+      variante === 'accent' ||
+      variante === 'acento');
+
+  const colorTexto = textoBlanco
+    ? colores.fondo
+    : variante === 'primario' || variante === 'accent' || variante === 'acento'
+      ? colores.textoSobrePrimario
+      : colores.texto;
 
   return (
     <Pressable
@@ -52,13 +62,14 @@ export function Button({
       accessibilityRole="button"
     >
       {cargando ? (
-        <ActivityIndicator color={textoBlanco ? colores.fondo : colores.texto} />
+        <ActivityIndicator color={colorTexto} />
       ) : (
         <View style={styles.contenido}>
           {icono ? <View style={styles.icono}>{icono}</View> : null}
           <Text
             style={[
-              styles[textoBlanco ? 'textoPrimario' : 'textoSecundario'],
+              styles.textoBase,
+              { color: colorTexto },
               tamano === 'sm' && styles.textoSm,
             ]}
           >
@@ -92,13 +103,15 @@ const styles = StyleSheet.create({
     minHeight: 54,
   },
   primario: { backgroundColor: colores.primario },
+  oscuro: { backgroundColor: colores.secundario },
   secundario: {
     backgroundColor: colores.fondo,
-    borderWidth: 1,
+    borderWidth: 1.2,
     borderColor: colores.borde,
   },
   peligro: { backgroundColor: colores.peligro },
-  accent: { backgroundColor: colores.accent },
+  accent: { backgroundColor: colores.primario },
+  acento: { backgroundColor: colores.acento },
   presionado: { opacity: 0.9, transform: [{ scale: 0.985 }] },
   deshabilitado: { opacity: 0.5 },
   contenido: {
@@ -111,7 +124,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  textoPrimario: { color: colores.fondo, fontSize: 16, fontWeight: '700' },
-  textoSecundario: { color: colores.texto, fontSize: 16, fontWeight: '700' },
+  textoBase: {
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: -0.1,
+  },
   textoSm: { fontSize: 13 },
 });

@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   etiquetaActiva: {
-    color: colores.primario,
+    color: colores.secundario,
   },
   cajaInput: {
     flexDirection: 'row',
@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
   },
   cajaEnfocada: {
-    borderColor: colores.primario,
+    borderColor: colores.acento,
     backgroundColor: colores.fondo,
   },
   cajaError: {

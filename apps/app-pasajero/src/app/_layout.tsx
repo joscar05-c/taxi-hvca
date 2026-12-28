@@ -3,9 +3,9 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import {
-  Icono,
+  HakuFeedbackProvider,
+  LogoHaku,
   colores,
-  radios,
   sombras,
   useAuthInit,
   useAuthStore,
@@ -15,19 +15,22 @@ export default function RootLayout() {
   useAuthInit('pasajero');
   const { isInitialized } = useAuthStore();
 
-  // Mientras no verificamos la sesión persistida, mostramos un splash de marca.
+  // Splash de marca Haku Ride en Verde Ande Oscuro (#0F2922)
   if (!isInitialized) {
     return (
       <View style={styles.splash}>
-        <StatusBar style="dark" />
-        <View style={[styles.emblema, sombras.media]}>
-          <Icono nombre="taxi" size={38} color={colores.fondo} />
+        <StatusBar style="light" />
+        <View style={[styles.emblemaWrap, sombras.fuerte]}>
+          <LogoHaku size={84} variante="inti" />
         </View>
-        <Text style={styles.marca}>Taxi HVCA</Text>
-        <Text style={styles.submarca}>Pasajero</Text>
+        <View style={styles.filaMarca}>
+          <Text style={styles.marcaHaku}>Haku</Text>
+          <Text style={styles.marcaRide}>Ride</Text>
+        </View>
+        <Text style={styles.submarca}>Huancavelica · Pasajero</Text>
         <ActivityIndicator
           size="small"
-          color={colores.primario}
+          color={colores.acento}
           style={styles.spinner}
         />
       </View>
@@ -35,7 +38,7 @@ export default function RootLayout() {
   }
 
   return (
-    <>
+    <HakuFeedbackProvider>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
@@ -45,39 +48,45 @@ export default function RootLayout() {
         <Stack.Screen name="verificacion-telefono" />
         <Stack.Screen name="(tabs)" />
       </Stack>
-    </>
+    </HakuFeedbackProvider>
   );
 }
 
 const styles = StyleSheet.create({
   splash: {
     flex: 1,
-    backgroundColor: colores.superficie,
+    backgroundColor: colores.secundario,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emblema: {
-    width: 72,
-    height: 72,
-    borderRadius: radios.xl,
-    backgroundColor: colores.primario,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
+  emblemaWrap: {
+    marginBottom: 16,
   },
-  marca: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colores.texto,
-    letterSpacing: -0.4,
+  filaMarca: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 5,
+  },
+  marcaHaku: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    letterSpacing: -0.6,
+  },
+  marcaRide: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: colores.primario,
+    letterSpacing: -0.5,
   },
   submarca: {
     fontSize: 13,
     fontWeight: '600',
-    color: colores.textoSuave,
-    marginTop: 2,
+    color: colores.acento,
+    marginTop: 4,
+    letterSpacing: 0.4,
   },
   spinner: {
-    marginTop: 24,
+    marginTop: 28,
   },
 });

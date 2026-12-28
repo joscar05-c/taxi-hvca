@@ -22,6 +22,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 
+import { LogoHakuWeb } from '@/components/LogoHakuWeb';
 import { db } from '@/lib/firebase';
 import type { ConfiguracionTarifas } from '@/lib/types';
 import { useRealtimeSync } from '@/lib/useRealtimeSync';
@@ -149,10 +150,10 @@ export default function HomePage() {
     },
     {
       q: '¿Cómo me registro como conductor en Huancavelica?',
-      a: 'Descarga la app "Taxi HVCA Conductor", sube tu DNI, brevete A-I o superior vigente, SOAT actualizado y los datos de tu vehículo. Nuestro equipo revisa y aprueba tu cuenta en menos de 24 horas para que empieces a generar ingresos de inmediato.',
+      a: 'Descarga la app "Haku Ride Conductor", sube tu DNI, brevete A-I o superior vigente, SOAT actualizado y los datos de tu vehículo. Nuestro equipo revisa y aprueba tu cuenta en menos de 24 horas para que empieces a generar ingresos de inmediato.',
     },
     {
-      q: '¿Por qué Taxi HVCA es más seguro que tomar taxi en la calle?',
+      q: '¿Por qué Haku Ride es más seguro que tomar taxi en la calle?',
       a: 'Todos los conductores pasan por verificación de antecedentes y documentación. Durante el viaje cuentas con rastreo GPS en tiempo real y puedes compartir tu ubicación con familiares en un solo toque.',
     },
     {
@@ -172,19 +173,21 @@ export default function HomePage() {
       <div className="pointer-events-none fixed top-1/3 -right-60 h-[400px] w-[500px] rounded-full bg-teal-500/10 blur-[130px]" />
 
       {/* ===================== NAVBAR ===================== */}
-      <header className="sticky top-0 z-50 border-b border-gray-800/80 bg-[#0B0F19]/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-50 border-b border-[#00C2A8]/15 bg-[#091A15]/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
           {/* Brand */}
           <Link href="/" className="flex items-center gap-3 group">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-400 text-white shadow-lg shadow-emerald-500/25 group-hover:scale-105 transition-transform duration-200">
-              <Car className="h-6 w-6" />
-            </div>
+            <LogoHakuWeb
+              size={44}
+              variant="inti"
+              className="shadow-lg shadow-[#FFB800]/20 rounded-2xl group-hover:scale-105 transition-transform duration-200"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xl font-black tracking-tight text-white">
-                  Taxi <span className="text-emerald-400">HVCA</span>
+                  Haku <span className="text-[#FFB800]">Ride</span>
                 </span>
-                <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
+                <span className="rounded-full bg-[#00C2A8]/15 border border-[#00C2A8]/30 px-2 py-0.5 text-[10px] font-bold text-[#00C2A8]">
                   OFICIAL
                 </span>
               </div>
@@ -254,7 +257,7 @@ export default function HomePage() {
               </h1>
 
               <p className="mt-6 text-base sm:text-lg text-gray-300 max-w-2xl font-normal leading-relaxed">
-                Olvídate de pagar de más o esperar bajo el frío. Con <strong>Taxi HVCA</strong> propones
+                Olvídate de pagar de más o esperar bajo el frío. Con <strong>Haku Ride</strong> propones
                 tu tarifa, negocias directamente con conductores verificados y viajas monitoreado con GPS en tiempo real.
               </p>
 
@@ -304,7 +307,7 @@ export default function HomePage() {
                 <div className="rounded-[2rem] bg-[#0F1424] p-5 overflow-hidden border border-gray-800">
                   {/* Top Phone bar */}
                   <div className="flex items-center justify-between pb-4 border-b border-gray-800/60 text-xs">
-                    <span className="font-bold text-emerald-400">Taxi HVCA App</span>
+                    <span className="font-bold text-[#FFB800]">Haku Ride App</span>
                     <span className="flex items-center gap-1 text-[11px] text-gray-400">
                       <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
                       GPS Activo
@@ -381,7 +384,7 @@ export default function HomePage() {
               Facilidad y Transparencia
             </span>
             <h2 className="mt-2 text-3xl sm:text-4xl font-extrabold text-white">
-              ¿Cómo funciona Taxi HVCA?
+              ¿Cómo funciona Haku Ride?
             </h2>
             <p className="mt-3 text-sm sm:text-base text-gray-400">
               Un modelo InDrive diseñado para la geografía y el trato cercano de Huancavelica.
@@ -617,7 +620,7 @@ export default function HomePage() {
               Rutas Populares en Huancavelica
             </h2>
             <p className="mt-2 text-xs sm:text-sm text-gray-400">
-              En Taxi HVCA tú tienes la última palabra, pero aquí tienes los rangos sugeridos por la comunidad.
+              En Haku Ride tú tienes la última palabra, pero aquí tienes los rangos sugeridos por la comunidad.
             </p>
           </div>
 
@@ -844,7 +847,7 @@ export default function HomePage() {
           </div>
 
           <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left text-[11px] text-gray-400">
-            <p>© {new Date().getFullYear()} Taxi HVCA. Todos los derechos reservados.</p>
+            <p>© {new Date().getFullYear()} Haku Ride. Todos los derechos reservados.</p>
             <p>Construido con tecnología moderna para Huancavelica 🇵🇪</p>
           </div>
         </div>
@@ -866,8 +869,8 @@ export default function HomePage() {
                 <div>
                   <h3 className="text-base font-bold text-white">
                     {modalDescarga === 'pasajero'
-                      ? 'Taxi HVCA Pasajero'
-                      : 'Taxi HVCA Conductor'}
+                      ? 'Haku Ride Pasajero'
+                      : 'Haku Ride Conductor'}
                   </h3>
                   <p className="text-[11px] text-gray-400">
                     Versión 1.0.0 · Android 7.0 o superior

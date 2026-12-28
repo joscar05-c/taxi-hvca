@@ -100,7 +100,7 @@ export default function PantallaLogin() {
             <CabeceraAuth
               rol="conductor"
               titulo="Inicia sesión"
-              subtitulo="Conéctate y recibe carreras en tiempo real en Huancavelica."
+              subtitulo="Conéctate en Haku Ride y recibe carreras en tiempo real en Huancavelica."
             />
 
             <Input
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   },
   enlace: {
     fontSize: 14,
-    color: colores.primario,
-    fontWeight: '700',
+    color: colores.secundario,
+    fontWeight: '800',
   },
 });

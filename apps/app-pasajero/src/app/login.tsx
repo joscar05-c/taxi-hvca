@@ -101,7 +101,7 @@ export default function PantallaLogin() {
             <CabeceraAuth
               rol="pasajero"
               titulo="Inicia sesión"
-              subtitulo="Pide tu taxi en Huancavelica en segundos."
+              subtitulo="Muévete por Huancavelica con Haku Ride en segundos."
             />
 
             <Input
@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
   },
   enlace: {
     fontSize: 14,
-    color: colores.primario,
-    fontWeight: '700',
+    color: colores.secundario,
+    fontWeight: '800',
   },
 });

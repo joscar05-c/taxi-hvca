@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
+  Icono,
   Input,
   SeccionVerificacionTelefono,
   TarjetaCambioApp,
@@ -20,12 +20,17 @@ import {
   sombras,
   traducirErrorFirebaseAuth,
   useAuthStore,
+  useDialog,
+  useToast,
   validarDocumentosConductor,
+  type NombreIcono,
 } from '@hvca/shared';
 
 export default function PantallaPerfilConductor() {
   const insets = useSafeAreaInsets();
   const { session, perfil, setPerfil } = useAuthStore();
+  const dialog = useDialog();
+  const toast = useToast();
   const [cerrandoSesion, setCerrandoSesion] = useState(false);
 
   const [vehiculo, setVehiculo] = useState(perfil?.vehiculo ?? '');
@@ -85,9 +90,9 @@ export default function PantallaPerfilConductor() {
       setExitoDocs(
         'Documentación enviada a revisión. Un administrador validará tu cuenta pronto.',
       );
-      Alert.alert(
+      toast.exito(
         'Documentos enviados',
-        'Tus documentos fueron enviados para revisión por un administrador.',
+        'Tus documentos fueron enviados para revisión por el equipo de Haku Ride.',
       );
     } catch (e: unknown) {
       setErrorDocs(traducirErrorFirebaseAuth(e, 'general'));
@@ -96,28 +101,30 @@ export default function PantallaPerfilConductor() {
     }
   }
 
-  async function handleCerrarSesion() {
-    Alert.alert(
-      'Cerrar Sesión',
-      '¿Estás seguro de que deseas salir de tu cuenta de conductor?',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Sí, salir',
-          style: 'destructive',
-          onPress: async () => {
-            setCerrandoSesion(true);
-            try {
-              await authRepository.cerrarSesion();
-            } catch (e: any) {
-              Alert.alert('Error', e.message || 'No se pudo cerrar sesión.');
-            } finally {
-              setCerrandoSesion(false);
-            }
-          },
-        },
-      ],
-    );
+  function handleCerrarSesion() {
+    dialog.confirmar({
+      tipo: 'advertencia',
+      icono: 'salir',
+      titulo: 'Cerrar sesión',
+      mensaje:
+        '¿Estás seguro de que deseas salir de tu cuenta de Haku Ride Conductor?',
+      textoCancelar: 'Cancelar',
+      textoConfirmar: 'Sí, salir',
+      varianteConfirmar: 'peligro',
+      onConfirmar: async () => {
+        setCerrandoSesion(true);
+        try {
+          await authRepository.cerrarSesion();
+        } catch (e: unknown) {
+          toast.error(
+            'Error al salir',
+            e instanceof Error ? e.message : 'No se pudo cerrar sesión.',
+          );
+        } finally {
+          setCerrandoSesion(false);
+        }
+      },
+    });
   }
 
   const iniciales = (perfil?.nombre || session.user.email || 'C')
@@ -125,7 +132,16 @@ export default function PantallaPerfilConductor() {
     .toUpperCase();
 
   const estadoDocs = perfil?.estado_documentos ?? 'pendiente';
-  const infoDocs = (() => {
+  const infoDocs: {
+    etiqueta: string;
+    badgeStyle: object;
+    textoStyle: object;
+    avisoStyle: object | null;
+    avisoTextoStyle: object | null;
+    iconoAviso: NombreIcono | null;
+    colorIconoAviso: string;
+    mensaje: string | null;
+  } = (() => {
     switch (estadoDocs) {
       case 'aprobado':
         return {
@@ -134,6 +150,8 @@ export default function PantallaPerfilConductor() {
           textoStyle: styles.textoBadgeDocsOk,
           avisoStyle: null,
           avisoTextoStyle: null,
+          iconoAviso: null,
+          colorIconoAviso: colores.exitoOscuro,
           mensaje: null,
         };
       case 'en_revision':
@@ -143,8 +161,10 @@ export default function PantallaPerfilConductor() {
           textoStyle: styles.textoBadgeDocsRevision,
           avisoStyle: styles.avisoDocsRevision,
           avisoTextoStyle: styles.textoAvisoDocsRevision,
+          iconoAviso: 'reloj',
+          colorIconoAviso: colores.acentoOscuro,
           mensaje:
-            '⏳ Tus documentos están siendo revisados por el equipo de Taxi HVCA. Podrás conectarte y ofertar apenas sean aprobados.',
+            'Tus documentos están siendo revisados por el equipo de Haku Ride. Podrás conectarte y ofertar apenas sean aprobados.',
         };
       case 'rechazado':
         return {
@@ -153,8 +173,10 @@ export default function PantallaPerfilConductor() {
           textoStyle: styles.textoBadgeDocsRechazado,
           avisoStyle: styles.avisoDocsRechazado,
           avisoTextoStyle: styles.textoAvisoDocsRechazado,
+          iconoAviso: 'error',
+          colorIconoAviso: colores.peligroOscuro,
           mensaje:
-            '❌ Tu documentación fue observada o rechazada. Verifica tus datos de vehículo, DNI, brevete y SOAT y vuelve a enviarlos.',
+            'Tu documentación fue observada o rechazada. Verifica tus datos de vehículo, DNI, brevete y SOAT y vuelve a enviarlos.',
         };
       default:
         return {
@@ -163,8 +185,10 @@ export default function PantallaPerfilConductor() {
           textoStyle: styles.textoBadgeDocsPendiente,
           avisoStyle: styles.avisoDocsPendiente,
           avisoTextoStyle: styles.textoAvisoDocsPendiente,
+          iconoAviso: 'documento',
+          colorIconoAviso: colores.advertenciaOscuro,
           mensaje:
-            '📄 Completa tu vehículo, DNI, brevete y SOAT para enviar tu cuenta a validación.',
+            'Completa tu vehículo, DNI, brevete y SOAT para enviar tu cuenta a validación.',
         };
     }
   })();
@@ -179,7 +203,7 @@ export default function PantallaPerfilConductor() {
       >
         <Text style={styles.tituloPantalla}>Mi Perfil</Text>
         <Text style={styles.subtituloPantalla}>
-          Cuenta, vehículo y documentación verificada
+          Cuenta, vehículo y documentación en Haku Ride
         </Text>
       </View>
 
@@ -200,7 +224,7 @@ export default function PantallaPerfilConductor() {
 
             <View style={styles.infoUsuario}>
               <Text style={styles.nombre} numberOfLines={1}>
-                {perfil?.nombre || 'Conductor Taxi HVCA'}
+                {perfil?.nombre || 'Conductor Haku Ride'}
               </Text>
               <Text style={styles.email} numberOfLines={1}>
                 {session.user.email || 'Sin correo asociado'}
@@ -214,10 +238,17 @@ export default function PantallaPerfilConductor() {
           {/* Métricas de Operación */}
           <View style={styles.filaMetricas}>
             <View style={[styles.cardMetrica, sombras.suave]}>
-              <Text style={styles.valorMetrica}>
-                <Text style={styles.estrellaDorada}>★ </Text>
-                {(perfil?.calificacion_promedio ?? 5.0).toFixed(1)}
-              </Text>
+              <View style={styles.filaEstadoMetrica}>
+                <Icono
+                  nombre="estrella"
+                  size={16}
+                  color={colores.primario}
+                  relleno
+                />
+                <Text style={styles.valorMetrica}>
+                  {(perfil?.calificacion_promedio ?? 5.0).toFixed(1)}
+                </Text>
+              </View>
               <Text style={styles.etiquetaMetrica}>Reputación</Text>
             </View>
             <View style={[styles.cardMetrica, sombras.suave]}>
@@ -227,7 +258,7 @@ export default function PantallaPerfilConductor() {
                     styles.puntoEstado,
                     {
                       backgroundColor: perfil?.esta_conectado
-                        ? colores.exito
+                        ? colores.acento
                         : colores.textoSuave,
                     },
                   ]}
@@ -237,7 +268,7 @@ export default function PantallaPerfilConductor() {
                     styles.valorMetrica,
                     {
                       color: perfil?.esta_conectado
-                        ? colores.exitoOscuro
+                        ? colores.acentoOscuro
                         : colores.textoSuave,
                     },
                   ]}
@@ -252,7 +283,10 @@ export default function PantallaPerfilConductor() {
           {/* Documentación y Vehículo (KYC) */}
           <View style={[styles.cardVehiculo, sombras.suave]}>
             <View style={styles.cabeceraDocs}>
-              <Text style={styles.tituloSeccion}>Documentación y Vehículo</Text>
+              <View style={styles.filaTituloDocs}>
+                <Icono nombre="credencial" size={18} color={colores.secundario} />
+                <Text style={styles.tituloSeccion}>Documentación y Vehículo</Text>
+              </View>
               <View style={[styles.badgeDocs, infoDocs.badgeStyle]}>
                 <Text style={[styles.textoBadgeDocs, infoDocs.textoStyle]}>
                   {infoDocs.etiqueta}
@@ -262,6 +296,13 @@ export default function PantallaPerfilConductor() {
 
             {infoDocs.mensaje && infoDocs.avisoStyle && infoDocs.avisoTextoStyle ? (
               <View style={[styles.avisoDocsBase, infoDocs.avisoStyle]}>
+                {infoDocs.iconoAviso ? (
+                  <Icono
+                    nombre={infoDocs.iconoAviso}
+                    size={16}
+                    color={infoDocs.colorIconoAviso}
+                  />
+                ) : null}
                 <Text style={[styles.textoAvisoDocsBase, infoDocs.avisoTextoStyle]}>
                   {infoDocs.mensaje}
                 </Text>
@@ -324,7 +365,7 @@ export default function PantallaPerfilConductor() {
           {/* Validación Telefónica Obligatoria */}
           <SeccionVerificacionTelefono perfil={perfil} />
 
-          {/* Acceso directo a la app de Pasajero */}
+          {/* Acceso directo a Haku Ride Pasajero */}
           <TarjetaCambioApp
             destino="pasajero"
             urlTienda={process.env.EXPO_PUBLIC_PASAJERO_STORE_URL}
@@ -334,6 +375,7 @@ export default function PantallaPerfilConductor() {
           <Button
             label="Cerrar Sesión"
             variante="peligro"
+            icono={<Icono nombre="salir" size={17} color="#FFFFFF" />}
             onPress={handleCerrarSesion}
             cargando={cerrandoSesion}
             estilo={styles.botonSalir}
@@ -352,19 +394,19 @@ const styles = StyleSheet.create({
   cabeceraSuperior: {
     paddingHorizontal: 20,
     paddingBottom: 14,
-    backgroundColor: colores.fondo,
+    backgroundColor: colores.secundario,
     borderBottomWidth: 1,
-    borderBottomColor: colores.borde,
+    borderBottomColor: colores.secundarioMedio,
   },
   tituloPantalla: {
     fontSize: 22,
     fontWeight: '800',
-    color: colores.texto,
+    color: '#FFFFFF',
     letterSpacing: -0.3,
   },
   subtituloPantalla: {
     fontSize: 13,
-    color: colores.textoSuave,
+    color: 'rgba(247, 248, 250, 0.78)',
     marginTop: 2,
   },
   contenido: {
@@ -390,21 +432,23 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#059669',
+    backgroundColor: colores.secundario,
+    borderWidth: 2,
+    borderColor: colores.acento,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textoAvatar: {
-    color: colores.fondo,
+    color: colores.acento,
     fontSize: 22,
-    fontWeight: '800',
+    fontWeight: '900',
   },
   infoUsuario: {
     flex: 1,
   },
   nombre: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '800',
     color: colores.texto,
   },
   email: {
@@ -413,17 +457,17 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   badgeRol: {
-    backgroundColor: colores.exitoSuave,
+    backgroundColor: colores.acentoSuave,
     alignSelf: 'flex-start',
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 3,
     borderRadius: radios.sm - 2,
     marginTop: 6,
     borderWidth: 1,
-    borderColor: colores.exitoBorde,
+    borderColor: colores.acentoBorde,
   },
   textoBadgeRol: {
-    color: colores.exitoOscuro,
+    color: colores.acentoOscuro,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.4,
@@ -451,9 +495,6 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-  },
-  estrellaDorada: {
-    color: '#F59E0B',
   },
   valorMetrica: {
     fontSize: 17,
@@ -483,10 +524,15 @@ const styles = StyleSheet.create({
     borderBottomColor: colores.bordeSuave,
     paddingBottom: 10,
   },
+  filaTituloDocs: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   tituloSeccion: {
     fontSize: 15,
     color: colores.texto,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   badgeDocs: {
     paddingHorizontal: 8,
@@ -499,16 +545,16 @@ const styles = StyleSheet.create({
     borderColor: colores.exitoBorde,
   },
   badgeDocsPendiente: {
-    backgroundColor: colores.accentSuave,
-    borderColor: '#F59E0B',
+    backgroundColor: colores.primarioSuave,
+    borderColor: colores.primarioBorde,
   },
   badgeDocsRevision: {
-    backgroundColor: '#DBEAFE',
-    borderColor: '#3B82F6',
+    backgroundColor: colores.acentoSuave,
+    borderColor: colores.acentoBorde,
   },
   badgeDocsRechazado: {
-    backgroundColor: '#FEE2E2',
-    borderColor: '#EF4444',
+    backgroundColor: colores.peligroSuave,
+    borderColor: colores.peligroBorde,
   },
   textoBadgeDocs: {
     fontSize: 10,
@@ -518,44 +564,48 @@ const styles = StyleSheet.create({
     color: colores.exitoOscuro,
   },
   textoBadgeDocsPendiente: {
-    color: colores.accentOscuro,
+    color: colores.advertenciaOscuro,
   },
   textoBadgeDocsRevision: {
-    color: '#1E40AF',
+    color: colores.acentoOscuro,
   },
   textoBadgeDocsRechazado: {
-    color: '#991B1B',
+    color: colores.peligroOscuro,
   },
   avisoDocsBase: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
     borderWidth: 1,
     borderRadius: 10,
     padding: 10,
     marginBottom: 12,
   },
   avisoDocsPendiente: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FCD34D',
+    backgroundColor: colores.advertenciaSuave,
+    borderColor: colores.advertenciaBorde,
   },
   avisoDocsRevision: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#93C5FD',
+    backgroundColor: colores.acentoSuave,
+    borderColor: colores.acentoBorde,
   },
   avisoDocsRechazado: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FCA5A5',
+    backgroundColor: colores.peligroSuave,
+    borderColor: colores.peligroBorde,
   },
   textoAvisoDocsBase: {
+    flex: 1,
     fontSize: 12,
-    lineHeight: 16,
+    lineHeight: 17,
   },
   textoAvisoDocsPendiente: {
-    color: '#92400E',
+    color: colores.advertenciaOscuro,
   },
   textoAvisoDocsRevision: {
-    color: '#1E3A8A',
+    color: colores.acentoOscuro,
   },
   textoAvisoDocsRechazado: {
-    color: '#991B1B',
+    color: colores.peligroOscuro,
   },
   campoDoc: {
     marginBottom: 12,
