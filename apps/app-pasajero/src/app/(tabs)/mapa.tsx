@@ -18,30 +18,40 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  BadgeMetodoPago,
   Button,
+  ChatViajeModal,
   DESTINOS_FRECUENTES_HVCA,
   HUANCAVELICA_CENTRO,
   Icono,
   RutaVisual,
+  SelectorMetodoPago,
   TARIFAS_POR_DEFECTO,
+  TemporizadorEspera,
   authRepository,
   calcularDistanciaHaversine,
   calcularTarifa,
   colores,
+  dispararHaptic,
   estaFueraDeHuancavelica,
   extraerCoordenadasPerfil,
   formatearReferenciaHuancavelica,
+  notificarEventoViaje,
   obtenerDireccionLegible,
   radios,
   sombras,
   useAuth,
+  useChatViaje,
   useDialog,
   useForegroundLocation,
+  useNotificacionesHaku,
+  useRutaVial,
   useToast,
   viajesRepository,
   type ConfiguracionTarifas,
   type Coordenadas,
   type DestinoFrecuenteHvca,
+  type MetodoPago,
   type OfertaConductor,
   type Profile,
   type SolicitudEstado,
@@ -51,10 +61,16 @@ import {
 import { BuscadorDireccionesModal } from '../../components/BuscadorDireccionesModal';
 
 const ZOOM_INICIAL = 0.01;
+const GOOGLE_MAPS_API_KEY =
+  process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY ||
+  process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ||
+  '';
+const ANDROID_PACKAGE = 'com.joscar03.dev.apppasajero';
+const ANDROID_CERT = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_SHA1 || undefined;
 
 const PASOS_VIAJE = [
   { id: 'aceptado', label: 'En camino' },
-  { id: 'en_camino_origen', label: 'En origen' },
+  { id: 'en_punto_recojo', label: 'En recojo' },
   { id: 'en_curso', label: 'En viaje' },
 ] as const;
 
@@ -63,6 +79,7 @@ function indicePasoViaje(estado: SolicitudEstado): number {
     case 'aceptado':
       return 0;
     case 'en_camino_origen':
+    case 'en_punto_recojo':
       return 1;
     case 'en_curso':
       return 2;
@@ -78,7 +95,8 @@ function textoEstadoViaje(estado: SolicitudEstado): string {
     case 'aceptado':
       return 'El conductor va en camino a tu ubicación.';
     case 'en_camino_origen':
-      return 'Tu conductor llegó al punto de recojo. ¡Sube al taxi!';
+    case 'en_punto_recojo':
+      return '¡Tu conductor llegó al punto de recojo! Sal a abordar.';
     case 'en_curso':
       return 'Viaje en curso hacia tu destino.';
     case 'completado':
@@ -95,7 +113,8 @@ function etiquetaCortaEstado(estado: SolicitudEstado): string {
     case 'aceptado':
       return 'Conductor en camino';
     case 'en_camino_origen':
-      return 'Conductor en origen';
+    case 'en_punto_recojo':
+      return 'Conductor en recojo';
     case 'en_curso':
       return 'Viaje en curso';
     case 'completado':
@@ -161,6 +180,8 @@ export default function PantallaMapa() {
   const [origenDireccion, setOrigenDireccion] = useState<string | null>(null);
   const [destinoDireccion, setDestinoDireccion] = useState<string | null>(null);
   const [tarifa, setTarifa] = useState('');
+  const [metodoPago, setMetodoPago] = useState<MetodoPago>('efectivo');
+  const [chatAbierto, setChatAbierto] = useState(false);
   const [configPlataforma, setConfigPlataforma] =
     useState<ConfiguracionTarifas>(TARIFAS_POR_DEFECTO);
 
@@ -168,6 +189,8 @@ export default function PantallaMapa() {
   const [ofertas, setOfertas] = useState<OfertaConductor[]>([]);
   const [perfilesOfertas, setPerfilesOfertas] = useState<Record<string, Profile>>({});
   const fetchedConductoresRef = useRef<Set<string>>(new Set());
+  const ofertasNotificadasRef = useRef<Set<string>>(new Set());
+  const ultimoEstadoViajeRef = useRef<SolicitudEstado | null>(null);
 
   const [viajeAceptado, setViajeAceptado] = useState<SolicitudViaje | null>(null);
   const [perfilConductor, setPerfilConductor] = useState<Profile | null>(null);
@@ -181,6 +204,36 @@ export default function PantallaMapa() {
   const enViaje = viajeAceptado !== null;
   const userId = sesion?.user?.id;
   const primerNombre = (perfil?.nombre?.trim().split(/\s+/)[0] || '').trim();
+
+  // Inicializar notificaciones de alta prioridad (sonido + vibración) y token push
+  useNotificacionesHaku(userId);
+
+  const chatActivoId =
+    viajeAceptado &&
+    viajeAceptado.estado !== 'completado' &&
+    viajeAceptado.estado !== 'cancelada'
+      ? viajeAceptado.id
+      : null;
+
+  const {
+    mensajes: mensajesChat,
+    noLeidos: chatNoLeidos,
+    enviando: enviandoChat,
+    enviar: enviarMensajeChat,
+    marcarLeidos: marcarChatLeido,
+  } = useChatViaje({
+    solicitudId: chatActivoId,
+    usuarioId: userId,
+    rol: 'pasajero',
+    nombreUsuario: perfil?.nombre,
+    abierto: chatAbierto,
+  });
+
+  useEffect(() => {
+    if (!chatActivoId && chatAbierto) {
+      setChatAbierto(false);
+    }
+  }, [chatActivoId, chatAbierto]);
 
   useEffect(() => {
     void requestPermissionAndLocate();
@@ -458,9 +511,20 @@ export default function PantallaMapa() {
   useEffect(() => {
     if (!solicitud || enViaje) return;
     setOfertas([]);
+    ofertasNotificadasRef.current = new Set();
     return viajesRepository.suscribirOfertas(
       solicitud.id,
       (oferta) => {
+        const claveOferta = `${oferta.id}:${oferta.precio}`;
+        if (!ofertasNotificadasRef.current.has(claveOferta)) {
+          ofertasNotificadasRef.current.add(claveOferta);
+          void notificarEventoViaje({
+            titulo: `Nueva oferta · S/ ${Number(oferta.precio).toFixed(2)}`,
+            cuerpo: `${oferta.conductor_nombre || 'Un conductor'} quiere llevarte ahora.`,
+            haptic: 'exito',
+            data: { tipo: 'nueva_oferta', solicitudId: solicitud.id },
+          });
+        }
         setOfertas((prev) => {
           const sinEsta = prev.filter(
             (o) => o.id !== oferta.id && o.conductor_id !== oferta.conductor_id,
@@ -500,10 +564,50 @@ export default function PantallaMapa() {
   // Suscripción en tiempo real a los cambios de estado del viaje aceptado.
   const idViajeAceptado = viajeAceptado?.id;
   useEffect(() => {
-    if (!idViajeAceptado) return;
+    if (!idViajeAceptado) {
+      ultimoEstadoViajeRef.current = null;
+      return;
+    }
     return viajesRepository.suscribirCambiosSolicitud(
       idViajeAceptado,
-      (solicitudActualizada) => setViajeAceptado(solicitudActualizada),
+      (solicitudActualizada) => {
+        const previo = ultimoEstadoViajeRef.current;
+        ultimoEstadoViajeRef.current = solicitudActualizada.estado;
+        if (previo && previo !== solicitudActualizada.estado) {
+          if (
+            solicitudActualizada.estado === 'en_punto_recojo' ||
+            solicitudActualizada.estado === 'en_camino_origen'
+          ) {
+            void notificarEventoViaje({
+              titulo: '¡Tu conductor llegó al punto de recojo!',
+              cuerpo: 'Sal a abordar tu taxi Haku Ride.',
+              haptic: 'exito',
+            });
+          } else if (solicitudActualizada.estado === 'en_curso') {
+            void notificarEventoViaje({
+              titulo: 'Viaje iniciado',
+              cuerpo: 'Buen viaje hacia tu destino.',
+              haptic: 'medio',
+            });
+          } else if (solicitudActualizada.estado === 'completado') {
+            void notificarEventoViaje({
+              titulo: '¡Llegaste a tu destino!',
+              cuerpo: 'Gracias por viajar con Haku Ride. Califica a tu conductor.',
+              haptic: 'exito',
+            });
+          } else if (
+            solicitudActualizada.estado === 'cancelada' &&
+            solicitudActualizada.cancelado_por === 'conductor'
+          ) {
+            void notificarEventoViaje({
+              titulo: 'Viaje cancelado',
+              cuerpo: 'El conductor canceló el viaje. Puedes solicitar otro taxi.',
+              haptic: 'advertencia',
+            });
+          }
+        }
+        setViajeAceptado(solicitudActualizada);
+      },
     );
   }, [idViajeAceptado]);
 
@@ -688,12 +792,14 @@ export default function PantallaMapa() {
     }
 
     const destinoFinal = destinoCoords ?? centroMapa ?? originCoords;
-    const distKm = calcularDistanciaHaversine(
-      originCoords.latitude,
-      originCoords.longitude,
-      destinoFinal.latitude,
-      destinoFinal.longitude,
-    );
+    const distKm =
+      rutaVialPrincipal?.distanciaKm ??
+      calcularDistanciaHaversine(
+        originCoords.latitude,
+        originCoords.longitude,
+        destinoFinal.latitude,
+        destinoFinal.longitude,
+      );
 
     setOperando(true);
     setError(null);
@@ -710,8 +816,10 @@ export default function PantallaMapa() {
           destino_direccion:
             destinoDireccion ?? formatearReferenciaHuancavelica(destinoFinal),
           distancia_km: Math.round(distKm * 100) / 100,
+          metodo_pago: metodoPago,
         },
       );
+      void dispararHaptic('medio');
       setDestinoCoords(destinoFinal);
       setSolicitud(creada);
     } catch (e) {
@@ -871,6 +979,36 @@ export default function PantallaMapa() {
       ? { latitude: solicitud.destino_lat, longitude: solicitud.destino_lng }
       : destinoCoords;
 
+  // Ruta vial real por calles (origen -> destino)
+  const { ruta: rutaVialPrincipal } = useRutaVial({
+    origen: puntoOrigenMapa,
+    destino: puntoDestinoMapa,
+    habilitado: Boolean(puntoOrigenMapa && puntoDestinoMapa),
+    apiKey: GOOGLE_MAPS_API_KEY || undefined,
+    androidPackage: ANDROID_PACKAGE,
+    androidCert: ANDROID_CERT,
+  });
+
+  // Ruta vial real del conductor hacia el origen (o hacia el destino si ya está en curso)
+  const objetivoConductorRuta = useMemo(() => {
+    if (!viajeAceptado) return null;
+    if (viajeAceptado.estado === 'en_curso') return puntoDestinoMapa;
+    if (viajeAceptado.estado === 'aceptado') return puntoOrigenMapa;
+    return null;
+  }, [viajeAceptado, puntoOrigenMapa, puntoDestinoMapa]);
+
+  const { ruta: rutaVialConductor } = useRutaVial({
+    origen: coordsConductor,
+    destino: objetivoConductorRuta,
+    habilitado: Boolean(enViaje && coordsConductor && objetivoConductorRuta),
+    apiKey: GOOGLE_MAPS_API_KEY || undefined,
+    androidPackage: ANDROID_PACKAGE,
+    androidCert: ANDROID_CERT,
+  });
+
+  const distanciaMostradaKm = rutaVialPrincipal?.distanciaKm ?? distanciaKm;
+  const duracionMostradaMin = rutaVialPrincipal?.duracionMin ?? duracionEstMin;
+
   function encuadrarViajeActivo() {
     if (!mapRef.current) return;
     const puntos = [puntoOrigenMapa, puntoDestinoMapa, coordsConductor].filter(
@@ -907,6 +1045,13 @@ export default function PantallaMapa() {
     const haciaDestino = viajeAceptado.estado === 'en_curso';
     const objetivo = haciaDestino ? puntoDestinoMapa : puntoOrigenMapa;
     if (!objetivo) return null;
+    if (rutaVialConductor) {
+      return {
+        km: rutaVialConductor.distanciaKm,
+        minutos: rutaVialConductor.duracionMin,
+        haciaDestino,
+      };
+    }
     const km = calcularDistanciaHaversine(
       coordsConductor.latitude,
       coordsConductor.longitude,
@@ -915,7 +1060,7 @@ export default function PantallaMapa() {
     );
     const minutos = Math.max(1, Math.round((km / 22) * 60));
     return { km, minutos, haciaDestino };
-  }, [viajeAceptado, coordsConductor, puntoOrigenMapa, puntoDestinoMapa]);
+  }, [viajeAceptado, coordsConductor, puntoOrigenMapa, puntoDestinoMapa, rutaVialConductor]);
 
   const gpsFueraDeHvca = Boolean(coords && estaFueraDeHuancavelica(coords));
   const tarifaNumerica = parseFloat(tarifa.trim().replace(',', '.'));
@@ -1014,7 +1159,9 @@ export default function PantallaMapa() {
 
           {puntoOrigenMapa && puntoDestinoMapa ? (
             <Polyline
-              coordinates={[puntoOrigenMapa, puntoDestinoMapa]}
+              coordinates={
+                rutaVialPrincipal?.puntos ?? [puntoOrigenMapa, puntoDestinoMapa]
+              }
               strokeColor={colores.primario}
               strokeWidth={4}
             />
@@ -1031,13 +1178,16 @@ export default function PantallaMapa() {
 
           {enViaje &&
           coordsConductor &&
-          puntoOrigenMapa &&
-          (viajeAceptado?.estado === 'aceptado' ||
-            viajeAceptado?.estado === 'en_camino_origen') ? (
+          objetivoConductorRuta ? (
             <Polyline
-              coordinates={[coordsConductor, puntoOrigenMapa]}
+              coordinates={
+                rutaVialConductor?.puntos ?? [
+                  coordsConductor,
+                  objetivoConductorRuta,
+                ]
+              }
               strokeColor={colores.acento}
-              strokeWidth={3}
+              strokeWidth={3.5}
               lineDashPattern={[6, 4]}
             />
           ) : null}
@@ -1347,11 +1497,11 @@ export default function PantallaMapa() {
                     </View>
                   </View>
 
-                  {/* Resumen de distancia y tarifa sugerida */}
-                  {tarifaSugerida !== null && distanciaKm !== null ? (
+                  {/* Resumen de distancia vial y tarifa sugerida */}
+                  {tarifaSugerida !== null && distanciaMostradaKm !== null ? (
                     <View style={styles.filaResumenTarifa}>
                       <Text style={styles.metaRuta}>
-                        {distanciaKm.toFixed(1)} km · ~{duracionEstMin} min
+                        {distanciaMostradaKm.toFixed(1)} km · ~{duracionMostradaMin} min
                       </Text>
                       <Pressable
                         style={styles.chipSugerida}
@@ -1363,6 +1513,17 @@ export default function PantallaMapa() {
                       </Pressable>
                     </View>
                   ) : null}
+
+                  {/* Selector de método de pago (Efectivo / Yape / Plin) */}
+                  <View style={styles.bloqueMetodoPago}>
+                    <SelectorMetodoPago
+                      valor={metodoPago}
+                      onCambiar={(m) => {
+                        setMetodoPago(m);
+                        void dispararHaptic('ligero');
+                      }}
+                    />
+                  </View>
 
                   {/* Control rápido de tarifa estilo inDrive (- S/ 1 | S/ Input | + S/ 1) */}
                   <View style={styles.filaControlTarifa}>
@@ -1441,10 +1602,13 @@ export default function PantallaMapa() {
                     <ActivityIndicator size="small" color={colores.primario} />
                     <Text style={styles.buscando}>Buscando conductores...</Text>
                   </View>
-                  <View style={styles.pillPrecioOfrecido}>
-                    <Text style={styles.textoPrecioOfrecido}>
-                      S/ {Number(solicitud.precio_inicial).toFixed(2)}
-                    </Text>
+                  <View style={styles.filaPrecioPagoBuscando}>
+                    <BadgeMetodoPago metodo={solicitud.metodo_pago} compacto />
+                    <View style={styles.pillPrecioOfrecido}>
+                      <Text style={styles.textoPrecioOfrecido}>
+                        S/ {Number(solicitud.precio_inicial).toFixed(2)}
+                      </Text>
+                    </View>
                   </View>
                 </View>
 
@@ -1659,9 +1823,18 @@ export default function PantallaMapa() {
                 : textoEstadoViaje(viajeAceptado.estado)}
             </Text>
 
-            {infoConductorViaje &&
-            viajeAceptado.estado !== 'completado' &&
-            viajeAceptado.estado !== 'cancelada' ? (
+            {viajeAceptado.estado === 'en_punto_recojo' ||
+            (viajeAceptado.estado === 'en_camino_origen' &&
+              Boolean(viajeAceptado.llegada_origen_at)) ? (
+              <View style={styles.bloqueTemporizador}>
+                <TemporizadorEspera
+                  llegadaOrigenAt={viajeAceptado.llegada_origen_at}
+                  etiqueta="Tu conductor te espera en el punto de recojo"
+                />
+              </View>
+            ) : infoConductorViaje &&
+              viajeAceptado.estado !== 'completado' &&
+              viajeAceptado.estado !== 'cancelada' ? (
               <View style={styles.badgeEtaConductor}>
                 <Icono nombre="taxi" size={16} color={colores.primario} />
                 <Text style={styles.textoEtaConductor}>
@@ -1705,13 +1878,16 @@ export default function PantallaMapa() {
                     : 'Vehículo en servicio'}
                 </Text>
               </View>
-              <View style={styles.pillPrecioFinal}>
-                <Text style={styles.textoPrecioFinal}>
-                  S/{' '}
-                  {Number(
-                    viajeAceptado.precio_final ?? viajeAceptado.precio_inicial,
-                  ).toFixed(2)}
-                </Text>
+              <View style={styles.columnaPrecioPago}>
+                <View style={styles.pillPrecioFinal}>
+                  <Text style={styles.textoPrecioFinal}>
+                    S/{' '}
+                    {Number(
+                      viajeAceptado.precio_final ?? viajeAceptado.precio_inicial,
+                    ).toFixed(2)}
+                  </Text>
+                </View>
+                <BadgeMetodoPago metodo={viajeAceptado.metodo_pago} compacto />
               </View>
             </View>
 
@@ -1719,9 +1895,29 @@ export default function PantallaMapa() {
             viajeAceptado.estado !== 'cancelada' ? (
               <View style={styles.filaContactoViaje}>
                 <Pressable
+                  style={[styles.botonContacto, styles.botonChat]}
+                  onPress={() => {
+                    marcarChatLeido();
+                    setChatAbierto(true);
+                  }}
+                >
+                  <Icono nombre="mensaje" size={14} color={colores.primario} />
+                  <Text style={[styles.textoContacto, styles.textoChat]}>
+                    Chat
+                  </Text>
+                  {chatNoLeidos > 0 ? (
+                    <View style={styles.badgeNoLeidos}>
+                      <Text style={styles.textoNoLeidos}>
+                        {chatNoLeidos > 9 ? '9+' : chatNoLeidos}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+                <Pressable
                   style={[styles.botonContacto, styles.botonLlamar]}
                   onPress={() => void llamarConductor()}
                 >
+                  <Icono nombre="telefono" size={14} color={colores.secundario} />
                   <Text style={[styles.textoContacto, styles.textoLlamar]}>
                     Llamar
                   </Text>
@@ -1806,6 +2002,20 @@ export default function PantallaMapa() {
         onSeleccionarLugar={manejarSeleccionBuscador}
         onElegirEnMapa={manejarElegirEnMapaDesdeBuscador}
       />
+
+      {chatActivoId && userId ? (
+        <ChatViajeModal
+          visible={chatAbierto}
+          onCerrar={() => setChatAbierto(false)}
+          mensajes={mensajesChat}
+          usuarioId={userId}
+          rolUsuario="pasajero"
+          nombreContraparte={perfilConductor?.nombre ?? 'Tu conductor'}
+          subtituloContraparte={perfilConductor?.vehiculo ?? 'Vehículo Haku Ride'}
+          enviando={enviandoChat}
+          onEnviar={enviarMensajeChat}
+        />
+      ) : null}
     </View>
   );
 }
@@ -2581,16 +2791,56 @@ const styles = StyleSheet.create({
   },
   filaContactoViaje: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
   },
   botonContacto: {
     flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 4,
     backgroundColor: colores.superficieSecundaria,
     borderWidth: 1,
     borderColor: colores.borde,
     borderRadius: radios.md,
     paddingVertical: 10,
+    paddingHorizontal: 4,
     alignItems: 'center',
+  },
+  botonChat: {
+    backgroundColor: colores.primarioSuave,
+    borderColor: '#DDD6FE',
+  },
+  textoChat: {
+    color: colores.primario,
+  },
+  badgeNoLeidos: {
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    backgroundColor: colores.peligro,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  textoNoLeidos: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  bloqueMetodoPago: {
+    marginBottom: 10,
+  },
+  filaPrecioPagoBuscando: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  columnaPrecioPago: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  bloqueTemporizador: {
+    marginBottom: 10,
   },
   botonLlamar: {
     backgroundColor: colores.secundarioSuave,

@@ -7,6 +7,7 @@ export { app, auth, db, firebaseConfig } from './data/firebaseClient';
 export { getFirebaseEnvVars } from './data/firebase';
 export type { FirebaseEnvVars } from './data/firebase';
 export { authRepository, normalizarTelefonoPeruE164 } from './data/auth.repository';
+export { chatRepository } from './data/chat.repository';
 export { viajesRepository } from './data/viajes.repository';
 
 // Utilidades
@@ -48,14 +49,40 @@ export type {
   ResultadoBusquedaLugares,
   SugerenciaLugar,
 } from './utils/places';
+export {
+  abrirNavegacionExterna,
+  decodificarPolyline,
+  obtenerRutaVial,
+} from './utils/routes';
+export type {
+  FuenteRutaVial,
+  OpcionesRutaVial,
+  RutaVialResultado,
+} from './utils/routes';
+export {
+  dispararHaptic,
+  inicializarNotificacionesHaku,
+  notificarEventoViaje,
+} from './utils/notificaciones';
+export type {
+  CanalNotificacionHaku,
+  TipoHaptic,
+} from './utils/notificaciones';
 
 // Capa de presentación reutilizable
+export { BadgeMetodoPago, SelectorMetodoPago } from './ui/BadgeMetodoPago';
+export type {
+  BadgeMetodoPagoProps,
+  SelectorMetodoPagoProps,
+} from './ui/BadgeMetodoPago';
 export { Button } from './ui/Button';
 export type { ButtonProps } from './ui/Button';
 export { BotonGoogle } from './ui/BotonGoogle';
 export type { BotonGoogleProps } from './ui/BotonGoogle';
 export { CabeceraAuth } from './ui/CabeceraAuth';
 export type { CabeceraAuthProps } from './ui/CabeceraAuth';
+export { ChatViajeModal } from './ui/ChatViajeModal';
+export type { ChatViajeModalProps } from './ui/ChatViajeModal';
 export {
   HakuFeedbackProvider,
   useDialog,
@@ -88,16 +115,23 @@ export { SeccionVerificacionTelefono } from './ui/SeccionVerificacionTelefono';
 export type { SeccionVerificacionTelefonoProps } from './ui/SeccionVerificacionTelefono';
 export { TarjetaCambioApp } from './ui/TarjetaCambioApp';
 export type { TarjetaCambioAppProps } from './ui/TarjetaCambioApp';
+export { TemporizadorEspera } from './ui/TemporizadorEspera';
+export type { TemporizadorEsperaProps } from './ui/TemporizadorEspera';
 export { MARCA, PantallaCentrada, Etiqueta, colores, radios, sombras } from './ui/theme';
 
 // Hooks compartidos
 export { useAuth } from './hooks/useAuth';
 export type { UseAuthResult } from './hooks/useAuth';
 export { useAuthInit } from './hooks/useAuthInit';
+export { useChatViaje } from './hooks/useChatViaje';
+export type { UseChatViajeParams, UseChatViajeResult } from './hooks/useChatViaje';
 export { useGoogleLogin } from './hooks/useGoogleLogin';
 export type { UseGoogleLoginResult } from './hooks/useGoogleLogin';
+export { useNotificacionesHaku } from './hooks/useNotificacionesHaku';
 export { useOnboarding } from './hooks/useOnboarding';
 export type { UseOnboardingResult } from './hooks/useOnboarding';
+export { useRutaVial } from './hooks/useRutaVial';
+export type { UseRutaVialParams } from './hooks/useRutaVial';
 export { useLocation } from './hooks/useLocation';
 export type { UseLocationResult } from './hooks/useLocation';
 export { useForegroundLocation } from './hooks/useForegroundLocation';

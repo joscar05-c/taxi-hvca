@@ -24,7 +24,35 @@ import {
 } from 'lucide-react';
 
 import { db } from '@/lib/firebase';
-import type { Profile, SolicitudEstado, SolicitudViaje } from '@/lib/types';
+import type {
+  MetodoPago,
+  Profile,
+  SolicitudEstado,
+  SolicitudViaje,
+} from '@/lib/types';
+
+function etiquetaMetodoPago(metodo?: MetodoPago): {
+  label: string;
+  clase: string;
+} {
+  switch (metodo) {
+    case 'yape':
+      return {
+        label: 'Yape',
+        clase: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+      };
+    case 'plin':
+      return {
+        label: 'Plin',
+        clase: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+      };
+    default:
+      return {
+        label: 'Efectivo',
+        clase: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+      };
+  }
+}
 import { useRealtimeSync } from '@/lib/useRealtimeSync';
 import { AuthGuard } from '@/components/AuthGuard';
 import { Header } from '@/components/Header';
@@ -184,6 +212,7 @@ export default function ViajesPage() {
             <option value="buscando" className="bg-gray-900">Buscando Taxi</option>
             <option value="aceptado" className="bg-gray-900">Aceptado</option>
             <option value="en_camino_origen" className="bg-gray-900">En camino a recogida</option>
+            <option value="en_punto_recojo" className="bg-gray-900">En punto de recojo</option>
             <option value="en_curso" className="bg-gray-900">En viaje</option>
             <option value="completado" className="bg-gray-900">Completados</option>
             <option value="cancelada" className="bg-gray-900">Cancelados</option>
@@ -294,6 +323,13 @@ export default function ViajesPage() {
                       <td className="py-4">
                         <div className="font-bold text-white text-sm">
                           S/ {(v.precio_final ?? v.precio_inicial).toFixed(2)}
+                        </div>
+                        <div className="mt-1">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${etiquetaMetodoPago(v.metodo_pago).clase}`}
+                          >
+                            {etiquetaMetodoPago(v.metodo_pago).label}
+                          </span>
                         </div>
                         {v.precio_final && v.precio_final !== v.precio_inicial && (
                           <div className="text-[10px] text-gray-400">
@@ -456,10 +492,17 @@ export default function ViajesPage() {
                         : '—'}
                     </strong>
                   </span>
-                  <span className="text-emerald-400 font-bold text-sm">
-                    Tarifa: S/{' '}
-                    {(viajeDetalle.precio_final ?? viajeDetalle.precio_inicial).toFixed(2)}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${etiquetaMetodoPago(viajeDetalle.metodo_pago).clase}`}
+                    >
+                      {etiquetaMetodoPago(viajeDetalle.metodo_pago).label}
+                    </span>
+                    <span className="text-emerald-400 font-bold text-sm">
+                      Tarifa: S/{' '}
+                      {(viajeDetalle.precio_final ?? viajeDetalle.precio_inicial).toFixed(2)}
+                    </span>
+                  </div>
                 </div>
               </div>
 

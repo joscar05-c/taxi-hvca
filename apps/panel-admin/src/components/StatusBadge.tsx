@@ -72,6 +72,11 @@ export function StatusBadge({ status, role, isOnline }: StatusBadgeProps) {
         bg: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
         dot: 'bg-indigo-400',
       },
+      en_punto_recojo: {
+        label: 'En punto de recojo',
+        bg: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+        dot: 'bg-violet-400 animate-pulse',
+      },
       en_curso: {
         label: 'En viaje',
         bg: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',

@@ -79,6 +79,45 @@ export type EstadoDocumentosConductor =
   | 'aprobado'
   | 'rechazado';
 
+/** Método de pago seleccionado por el pasajero para el viaje. */
+export type MetodoPago = 'efectivo' | 'yape' | 'plin';
+
+export interface InfoMetodoPago {
+  id: MetodoPago;
+  etiqueta: string;
+  descripcion: string;
+  color: string;
+  fondo: string;
+}
+
+export const METODOS_PAGO: readonly InfoMetodoPago[] = [
+  {
+    id: 'efectivo',
+    etiqueta: 'Efectivo',
+    descripcion: 'Paga en mano al llegar',
+    color: '#15803D',
+    fondo: '#DCFCE7',
+  },
+  {
+    id: 'yape',
+    etiqueta: 'Yape',
+    descripcion: 'Transferencia rápida Yape',
+    color: '#742284',
+    fondo: '#F3E8FF',
+  },
+  {
+    id: 'plin',
+    etiqueta: 'Plin',
+    descripcion: 'Transferencia rápida Plin',
+    color: '#0F766E',
+    fondo: '#CCFBF1',
+  },
+] as const;
+
+export function obtenerInfoMetodoPago(metodo?: MetodoPago | null): InfoMetodoPago {
+  return METODOS_PAGO.find((m) => m.id === metodo) ?? METODOS_PAGO[0]!;
+}
+
 /**
  * Perfil de usuario en Cloud Firestore (`perfiles/{uid}`).
  * El campo `id` se vincula 1:1 con el UID de Firebase Authentication.
@@ -105,6 +144,8 @@ export type Profile = {
   licencia_conductor?: string | null;
   soat_conductor?: string | null;
   estado_documentos?: EstadoDocumentosConductor;
+  push_token?: string | null;
+  push_token_updated_at?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -127,18 +168,20 @@ export type SolicitudEstado =
   | 'buscando'
   | 'aceptado'
   | 'en_camino_origen'
+  | 'en_punto_recojo'
   | 'en_curso'
   | 'completado'
   | 'cancelada';
 
 /**
  * Estados de avance permitidos por `actualizarEstadoViaje`: el viaje ya tiene
- * conductor (match), el conductor va por el pasajero, el pasajero subió o el
- * viaje terminó.
+ * conductor (match), el conductor va por el pasajero, llegó al punto de recojo,
+ * el pasajero subió o el viaje terminó.
  */
 export type SolicitudEnProgreso =
   | 'aceptado'
   | 'en_camino_origen'
+  | 'en_punto_recojo'
   | 'en_curso'
   | 'completado';
 
@@ -157,9 +200,11 @@ export type SolicitudViaje = {
   destino_direccion?: string | null;
   distancia_km?: number | null;
   precio_inicial: number;
+  metodo_pago?: MetodoPago;
   estado: SolicitudEstado;
   conductor_id: string | null;
   precio_final: number | null;
+  llegada_origen_at?: string | null;
   calificacion_conductor?: number | null;
   calificacion_pasajero?: number | null;
   comentario_calificacion?: string | null;
@@ -167,6 +212,31 @@ export type SolicitudViaje = {
   motivo_cancelacion?: string | null;
   created_at: string;
 };
+
+/** Mensaje del chat en tiempo real durante un viaje activo (`solicitudes_viaje/{id}/mensajes`). */
+export type MensajeChatViaje = {
+  id: string;
+  solicitud_id: string;
+  remitente_id: string;
+  remitente_rol: UserRole;
+  remitente_nombre?: string | null;
+  texto: string;
+  created_at: string;
+};
+
+export const MENSAJES_RAPIDOS_PASAJERO: readonly string[] = [
+  'Ya salgo en un momento',
+  'Estoy en la esquina',
+  'Llevo casaca oscura',
+  '¿Ya estás cerca?',
+] as const;
+
+export const MENSAJES_RAPIDOS_CONDUCTOR: readonly string[] = [
+  'Ya llegué al punto de recojo',
+  'Estoy a 2 minutos',
+  'Te espero en la esquina',
+  'Prendí las luces intermitentes',
+] as const;
 
 /** Oferta de precio hecha por un conductor para una solicitud. */
 export type OfertaConductor = {

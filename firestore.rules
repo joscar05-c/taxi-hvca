@@ -258,7 +258,11 @@ service cloud.firestore {
         request.resource.data.conductor_id == null &&
         request.resource.data.precio_final == null &&
         request.resource.data.precio_inicial is number &&
-        request.resource.data.precio_inicial > 0
+        request.resource.data.precio_inicial > 0 &&
+        (
+          !('metodo_pago' in request.resource.data) ||
+          request.resource.data.metodo_pago in ['efectivo', 'yape', 'plin']
+        )
       );
 
       // Actualización restringida por rol, campos modificados y máquina de estados:
@@ -287,17 +291,29 @@ service cloud.firestore {
           // C) Conductor asignado avanza el estado del viaje en orden secuencial
           (
             resource.data.conductor_id == request.auth.uid &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado']) &&
             (
-              (resource.data.estado == 'aceptado' && request.resource.data.estado == 'en_camino_origen') ||
-              (resource.data.estado == 'en_camino_origen' && request.resource.data.estado == 'en_curso') ||
-              (resource.data.estado == 'en_curso' && request.resource.data.estado == 'completado')
+              (
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado']) &&
+                (
+                  (resource.data.estado == 'aceptado' && request.resource.data.estado in ['en_camino_origen', 'en_punto_recojo']) ||
+                  (resource.data.estado == 'en_camino_origen' && request.resource.data.estado in ['en_punto_recojo', 'en_curso']) ||
+                  (resource.data.estado == 'en_punto_recojo' && request.resource.data.estado == 'en_curso') ||
+                  (resource.data.estado == 'en_curso' && request.resource.data.estado == 'completado')
+                )
+              ) ||
+              (
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'llegada_origen_at']) &&
+                resource.data.estado in ['aceptado', 'en_camino_origen'] &&
+                request.resource.data.estado == 'en_punto_recojo' &&
+                request.resource.data.llegada_origen_at is string &&
+                request.resource.data.llegada_origen_at.size() > 0
+              )
             )
           ) ||
           // C2) Conductor asignado cancela un viaje por imprevisto o inasistencia del pasajero
           (
             resource.data.conductor_id == request.auth.uid &&
-            resource.data.estado in ['aceptado', 'en_camino_origen', 'en_curso'] &&
+            resource.data.estado in ['aceptado', 'en_camino_origen', 'en_punto_recojo', 'en_curso'] &&
             request.resource.data.estado == 'cancelada' &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'cancelado_por', 'motivo_cancelacion']) &&
             (!('cancelado_por' in request.resource.data) || request.resource.data.cancelado_por == 'conductor')
@@ -338,6 +354,44 @@ service cloud.firestore {
         resource.data.pasajero_id == request.auth.uid &&
         resource.data.estado == 'buscando'
       );
+
+      // 2.1 Chat en vivo del viaje activo (solo pasajero, conductor asignado o admin)
+      match /mensajes/{mensajeId} {
+        allow read: if isAuthenticated() && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/solicitudes_viaje/$(solicitudId)).data.pasajero_id == request.auth.uid ||
+          get(/databases/$(database)/documents/solicitudes_viaje/$(solicitudId)).data.conductor_id == request.auth.uid
+        );
+
+        allow create: if isAdmin() || (
+          isAuthenticated() &&
+          request.resource.data.solicitud_id == solicitudId &&
+          request.resource.data.remitente_id == request.auth.uid &&
+          request.resource.data.texto is string &&
+          request.resource.data.texto.size() >= 1 &&
+          request.resource.data.texto.size() <= 500 &&
+          request.resource.data.created_at is string &&
+          exists(/databases/$(database)/documents/solicitudes_viaje/$(solicitudId)) &&
+          get(/databases/$(database)/documents/solicitudes_viaje/$(solicitudId)).data.estado in [
+            'aceptado',
+            'en_camino_origen',
+            'en_punto_recojo',
+            'en_curso'
+          ] &&
+          (
+            (
+              request.resource.data.remitente_rol == 'pasajero' &&
+              get(/databases/$(database)/documents/solicitudes_viaje/$(solicitudId)).data.pasajero_id == request.auth.uid
+            ) ||
+            (
+              request.resource.data.remitente_rol == 'conductor' &&
+              get(/databases/$(database)/documents/solicitudes_viaje/$(solicitudId)).data.conductor_id == request.auth.uid
+            )
+          )
+        );
+
+        allow update, delete: if isAdmin();
+      }
     }
 
     // 3. Ofertas de conductores (solo conductores aprobados con teléfono verificado)

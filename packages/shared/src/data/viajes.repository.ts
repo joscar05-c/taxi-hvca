@@ -15,6 +15,7 @@ import {
   type CalificacionViaje,
   type ConfiguracionTarifas,
   type Coordenadas,
+  type MetodoPago,
   type OfertaConductor,
   type Profile,
   type SolicitudEnProgreso,
@@ -32,8 +33,9 @@ const DOC_TARIFAS = 'tarifas';
 
 const TRANSICIONES_PERMITIDAS: Record<SolicitudEstado, SolicitudEnProgreso[]> = {
   buscando: ['aceptado'],
-  aceptado: ['en_camino_origen'],
-  en_camino_origen: ['en_curso'],
+  aceptado: ['en_camino_origen', 'en_punto_recojo'],
+  en_camino_origen: ['en_punto_recojo', 'en_curso'],
+  en_punto_recojo: ['en_curso'],
   en_curso: ['completado'],
   completado: [],
   cancelada: [],
@@ -129,6 +131,7 @@ export const viajesRepository = {
       origen_direccion?: string;
       destino_direccion?: string;
       distancia_km?: number;
+      metodo_pago?: MetodoPago;
     },
   ): Promise<SolicitudViaje> {
     if (!Number.isFinite(precioInicial) || precioInicial <= 0) {
@@ -136,6 +139,7 @@ export const viajesRepository = {
     }
 
     const ahora = new Date().toISOString();
+    const metodoPago: MetodoPago = extras?.metodo_pago ?? 'efectivo';
     const data: Omit<SolicitudViaje, 'id'> = {
       pasajero_id: pasajeroId,
       origen_lat: origen.latitude,
@@ -147,6 +151,7 @@ export const viajesRepository = {
       distancia_km:
         typeof extras?.distancia_km === 'number' ? extras.distancia_km : null,
       precio_inicial: Math.round(precioInicial * 100) / 100,
+      metodo_pago: metodoPago,
       estado: 'buscando',
       conductor_id: null,
       precio_final: null,
@@ -326,11 +331,18 @@ export const viajesRepository = {
         );
       }
 
-      transaction.update(docRef, { estado: nuevoEstado });
+      const updates: Partial<SolicitudViaje> = {
+        estado: nuevoEstado,
+        ...(nuevoEstado === 'en_punto_recojo'
+          ? { llegada_origen_at: new Date().toISOString() }
+          : {}),
+      };
+
+      transaction.update(docRef, updates);
       return {
         id: snap.id,
         ...actual,
-        estado: nuevoEstado,
+        ...updates,
       };
     });
   },
@@ -365,6 +377,7 @@ export const viajesRepository = {
         opciones?.canceladoPor === 'conductor' &&
         actual.estado !== 'aceptado' &&
         actual.estado !== 'en_camino_origen' &&
+        actual.estado !== 'en_punto_recojo' &&
         actual.estado !== 'en_curso'
       ) {
         throw new Error(
@@ -511,6 +524,7 @@ export const viajesRepository = {
         sol.estado === 'buscando' ||
         sol.estado === 'aceptado' ||
         sol.estado === 'en_camino_origen' ||
+        sol.estado === 'en_punto_recojo' ||
         sol.estado === 'en_curso'
       ) {
         activos.push(sol);
@@ -537,6 +551,7 @@ export const viajesRepository = {
       if (
         sol.estado === 'aceptado' ||
         sol.estado === 'en_camino_origen' ||
+        sol.estado === 'en_punto_recojo' ||
         sol.estado === 'en_curso'
       ) {
         activos.push(sol);

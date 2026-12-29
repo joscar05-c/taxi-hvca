@@ -11,6 +11,7 @@ import { Redirect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  BadgeMetodoPago,
   Icono,
   RutaVisual,
   colores,
@@ -36,6 +37,7 @@ function etiquetaEstado(estado: SolicitudEstado): { texto: string; bg: string; f
       return { texto: 'Buscando', bg: colores.primarioSuave, fg: colores.secundario };
     case 'aceptado':
     case 'en_camino_origen':
+    case 'en_punto_recojo':
     case 'en_curso':
       return { texto: 'En progreso', bg: colores.acentoSuave, fg: colores.acentoOscuro };
   }
@@ -241,9 +243,12 @@ export default function PantallaHistorialConductor() {
                 <RutaVisual origen={origenTxt} destino={destinoTxt} compacto />
 
                 <View style={styles.filaInferior}>
-                  <Text style={styles.precio}>
-                    S/ {Number(precioMostrado).toFixed(2)}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={styles.precio}>
+                      S/ {Number(precioMostrado).toFixed(2)}
+                    </Text>
+                    <BadgeMetodoPago metodo={v.metodo_pago} compacto />
+                  </View>
                   {v.distancia_km ? (
                     <Text style={styles.distancia}>
                       {v.distancia_km.toFixed(1)} km

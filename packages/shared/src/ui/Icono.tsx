@@ -33,14 +33,18 @@ import {
   Navigation,
   Phone,
   Plus,
+  QrCode,
   Radio,
   RefreshCw,
   Route,
   Search,
+  Send,
   ShieldCheck,
   SlidersHorizontal,
+  Smartphone,
   Star,
   User,
+  Wallet,
   X,
   XCircle,
   Zap,
@@ -93,7 +97,11 @@ export type NombreIcono =
   | 'correo'
   | 'radio'
   | 'copiar'
-  | 'ajustes';
+  | 'ajustes'
+  | 'enviar'
+  | 'qr'
+  | 'smartphone'
+  | 'billetera';
 
 export interface IconoProps {
   nombre: NombreIcono;
@@ -149,6 +157,10 @@ const MAPA_ICONOS: Record<NombreIcono, LucideIcon> = {
   radio: Radio,
   copiar: Copy,
   ajustes: SlidersHorizontal,
+  enviar: Send,
+  qr: QrCode,
+  smartphone: Smartphone,
+  billetera: Wallet,
 };
 
 /**

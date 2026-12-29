@@ -29,7 +29,9 @@
       "googleServicesFile": "./google-services.json",
       "permissions": [
         "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION"
+        "ACCESS_COARSE_LOCATION",
+        "POST_NOTIFICATIONS",
+        "VIBRATE"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#6D28D9",
@@ -44,6 +46,13 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#6D28D9",
+          "defaultChannel": "haku_viajes_urgente"
+        }
+      ],
       "expo-web-browser",
       "@react-native-firebase/app",
       "@react-native-firebase/auth",

@@ -17,25 +17,34 @@ import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  BadgeMetodoPago,
   Button,
+  ChatViajeModal,
   HUANCAVELICA_CENTRO,
   Icono,
   PUNTOS_SIMULACION_HVCA,
   RutaVisual,
+  TemporizadorEspera,
+  abrirNavegacionExterna,
   authRepository,
   avanzarHaciaDestino,
   calcularDistanciaHaversine,
   colores,
+  dispararHaptic,
   estaFueraDeHuancavelica,
   extraerCoordenadasPerfil,
   formatearReferenciaHuancavelica,
+  notificarEventoViaje,
   obtenerDireccionLegible,
   radios,
   sombras,
   useAuth,
   useBackgroundLocation,
+  useChatViaje,
   useDialog,
   useForegroundLocation,
+  useNotificacionesHaku,
+  useRutaVial,
   useToast,
   viajesRepository,
   type Coordenadas,
@@ -50,10 +59,16 @@ import {
 } from '../../locationTask';
 
 const DISTANCIA_MAX_KM = 3;
+const GOOGLE_MAPS_API_KEY =
+  process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY ||
+  process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ||
+  '';
+const ANDROID_PACKAGE = 'com.joscar03.dev.appconductor';
+const ANDROID_CERT = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_SHA1 || undefined;
 
 const PASOS_CONDUCTOR = [
   { id: 'aceptado', label: 'Ir al origen' },
-  { id: 'en_camino_origen', label: 'En origen' },
+  { id: 'en_punto_recojo', label: 'En recojo' },
   { id: 'en_curso', label: 'En viaje' },
 ] as const;
 
@@ -67,6 +82,7 @@ function indicePasoConductor(estado: SolicitudViaje['estado']): number {
     case 'aceptado':
       return 0;
     case 'en_camino_origen':
+    case 'en_punto_recojo':
       return 1;
     case 'en_curso':
       return 2;
@@ -82,7 +98,8 @@ function etiquetaEstadoViaje(estado: SolicitudViaje['estado']): string {
     case 'aceptado':
       return 'Dirígete al punto de recojo del pasajero';
     case 'en_camino_origen':
-      return 'Esperando al pasajero en el punto de recojo';
+    case 'en_punto_recojo':
+      return 'En punto de recojo · Esperando al pasajero';
     case 'en_curso':
       return 'Viaje en curso hacia el destino';
     case 'completado':
@@ -169,9 +186,43 @@ export default function PantallaInicio() {
 
   const [contraofertaId, setContraofertaId] = useState<string | null>(null);
   const [precioContraoferta, setPrecioContraoferta] = useState('');
+  const [chatAbierto, setChatAbierto] = useState(false);
+
+  const solicitudesNotificadasRef = useRef<Set<string>>(new Set());
+  const radarHabilitadoDesdeRef = useRef<number>(0);
 
   const idConductor = sesion?.user?.id;
   const primerNombre = (perfil?.nombre?.trim().split(/\s+/)[0] || '').trim();
+
+  // Inicializar notificaciones de alta prioridad (sonido + vibración) y token push
+  useNotificacionesHaku(idConductor);
+
+  const chatActivoId =
+    viajeActivo &&
+    viajeActivo.estado !== 'completado' &&
+    viajeActivo.estado !== 'cancelada'
+      ? viajeActivo.id
+      : null;
+
+  const {
+    mensajes: mensajesChat,
+    noLeidos: chatNoLeidos,
+    enviando: enviandoChat,
+    enviar: enviarMensajeChat,
+    marcarLeidos: marcarChatLeido,
+  } = useChatViaje({
+    solicitudId: chatActivoId,
+    usuarioId: idConductor,
+    rol: 'conductor',
+    nombreUsuario: perfil?.nombre,
+    abierto: chatAbierto,
+  });
+
+  useEffect(() => {
+    if (!chatActivoId && chatAbierto) {
+      setChatAbierto(false);
+    }
+  }, [chatActivoId, chatAbierto]);
 
   // Recuperar automáticamente el viaje activo y ofertas pendientes al abrir la app
   useEffect(() => {
@@ -508,6 +559,7 @@ export default function PantallaInicio() {
       return;
     }
 
+    const yaConocida = solicitudesNotificadasRef.current.has(solicitud.id);
     solicitudesPendientesRef.current.set(solicitud.id, solicitud);
     const pos = ubicacionRef.current;
     if (!pos) return;
@@ -519,6 +571,16 @@ export default function PantallaInicio() {
       pos.longitude,
     );
     if (distanciaKm >= DISTANCIA_MAX_KM) return;
+
+    solicitudesNotificadasRef.current.add(solicitud.id);
+    if (!yaConocida && Date.now() - radarHabilitadoDesdeRef.current > 2000) {
+      void notificarEventoViaje({
+        titulo: `Nueva solicitud cercana · S/ ${Number(solicitud.precio_inicial).toFixed(2)}`,
+        cuerpo: `${solicitud.origen_direccion ?? 'Huancavelica'} → ${solicitud.destino_direccion ?? 'Destino'}`,
+        haptic: 'exito',
+        data: { tipo: 'nueva_solicitud', solicitudId: solicitud.id },
+      });
+    }
 
     setSolicitudesCercanas((prev) => {
       const sinEsta = prev.filter((s) => s.solicitud.id !== solicitud.id);
@@ -537,6 +599,7 @@ export default function PantallaInicio() {
 
   useEffect(() => {
     if (!isTracking) return;
+    radarHabilitadoDesdeRef.current = Date.now();
     return viajesRepository.suscribirNuevasSolicitudes(
       manejarNuevaSolicitud,
       manejarSolicitudEliminada,
@@ -559,6 +622,12 @@ export default function PantallaInicio() {
               solicitud.conductor_id === idConductor
             ) {
               setViajeActivo(solicitud);
+              void notificarEventoViaje({
+                titulo: `¡Oferta aceptada! · S/ ${Number(solicitud.precio_final ?? solicitud.precio_inicial).toFixed(2)}`,
+                cuerpo: 'Dirígete al punto de recojo del pasajero.',
+                haptic: 'exito',
+                data: { tipo: 'oferta_aceptada', solicitudId: solicitud.id },
+              });
             }
 
             solicitudesPendientesRef.current.delete(solicitudId);
@@ -592,6 +661,11 @@ export default function PantallaInicio() {
           if (cancelacionPropiaRef.current === solicitudActualizada.id) {
             cancelacionPropiaRef.current = null;
           } else {
+            void notificarEventoViaje({
+              titulo: 'Viaje cancelado por el pasajero',
+              cuerpo: 'Regresaste al radar de solicitudes cercanas.',
+              haptic: 'advertencia',
+            });
             toast.advertencia(
               'Viaje cancelado',
               'El pasajero canceló el viaje. Regresando al radar de solicitudes.',
@@ -799,8 +873,9 @@ export default function PantallaInicio() {
     try {
       const actualizada = await viajesRepository.actualizarEstadoViaje(
         viajeActivo.id,
-        'en_camino_origen',
+        'en_punto_recojo',
       );
+      void dispararHaptic('exito');
       setViajeActivo(actualizada);
       setMensaje('Avisaste al pasajero que llegaste al punto de recojo.');
     } catch (e) {
@@ -820,6 +895,7 @@ export default function PantallaInicio() {
         viajeActivo.id,
         'en_curso',
       );
+      void dispararHaptic('medio');
       setViajeActivo(actualizada);
       setMensaje('Viaje iniciado. En camino hacia el destino.');
     } catch (e) {
@@ -961,13 +1037,31 @@ export default function PantallaInicio() {
     await Linking.openURL(`https://wa.me/${numero}?text=${msg}`);
   }
 
-  async function abrirNavegacionMaps() {
+  function abrirNavegacionMaps() {
     if (!viajeActivo) return;
     const irADestino = viajeActivo.estado === 'en_curso';
-    const lat = irADestino ? viajeActivo.destino_lat : viajeActivo.origen_lat;
-    const lng = irADestino ? viajeActivo.destino_lng : viajeActivo.origen_lng;
-    const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
-    await Linking.openURL(url);
+    const objetivo: Coordenadas = irADestino
+      ? { latitude: viajeActivo.destino_lat, longitude: viajeActivo.destino_lng }
+      : { latitude: viajeActivo.origen_lat, longitude: viajeActivo.origen_lng };
+
+    dialog.mostrar({
+      tipo: 'info',
+      icono: 'navegacion',
+      titulo: irADestino ? 'Navegar al destino' : 'Navegar al punto de recojo',
+      mensaje: 'Elige tu aplicación de navegación paso a paso:',
+      botones: [
+        {
+          texto: 'Google Maps',
+          variante: 'primario',
+          onPress: () => void abrirNavegacionExterna(objetivo, 'google_maps'),
+        },
+        {
+          texto: 'Waze',
+          variante: 'secundario',
+          onPress: () => void abrirNavegacionExterna(objetivo, 'waze'),
+        },
+      ],
+    });
   }
 
   const textoDireccionActual = ubicacionConductor
@@ -976,9 +1070,57 @@ export default function PantallaInicio() {
       : direccionConductor ?? formatearReferenciaHuancavelica(ubicacionConductor)
     : 'Esperando señal GPS...';
 
+  const origenViajeCoords = useMemo<Coordenadas | null>(
+    () =>
+      viajeActivo
+        ? { latitude: viajeActivo.origen_lat, longitude: viajeActivo.origen_lng }
+        : null,
+    [viajeActivo?.origen_lat, viajeActivo?.origen_lng],
+  );
+
+  const destinoViajeCoords = useMemo<Coordenadas | null>(
+    () =>
+      viajeActivo
+        ? { latitude: viajeActivo.destino_lat, longitude: viajeActivo.destino_lng }
+        : null,
+    [viajeActivo?.destino_lat, viajeActivo?.destino_lng],
+  );
+
+  const { ruta: rutaVialViaje } = useRutaVial({
+    origen: origenViajeCoords,
+    destino: destinoViajeCoords,
+    habilitado: Boolean(viajeActivo && origenViajeCoords && destinoViajeCoords),
+    apiKey: GOOGLE_MAPS_API_KEY || undefined,
+    androidPackage: ANDROID_PACKAGE,
+    androidCert: ANDROID_CERT,
+  });
+
+  const objetivoAproximacion = useMemo<Coordenadas | null>(() => {
+    if (!viajeActivo) return null;
+    if (viajeActivo.estado === 'en_curso') return destinoViajeCoords;
+    if (viajeActivo.estado === 'aceptado') return origenViajeCoords;
+    return null;
+  }, [viajeActivo?.estado, origenViajeCoords, destinoViajeCoords]);
+
+  const { ruta: rutaVialAproximacion } = useRutaVial({
+    origen: ubicacionConductor,
+    destino: objetivoAproximacion,
+    habilitado: Boolean(viajeActivo && ubicacionConductor && objetivoAproximacion),
+    apiKey: GOOGLE_MAPS_API_KEY || undefined,
+    androidPackage: ANDROID_PACKAGE,
+    androidCert: ANDROID_CERT,
+  });
+
   const distanciaObjetivoViaje = useMemo(() => {
     if (!viajeActivo || !ubicacionConductor) return null;
     const haciaDestino = viajeActivo.estado === 'en_curso';
+    if (rutaVialAproximacion) {
+      return {
+        km: rutaVialAproximacion.distanciaKm,
+        minutos: rutaVialAproximacion.duracionMin,
+        haciaDestino,
+      };
+    }
     const lat = haciaDestino ? viajeActivo.destino_lat : viajeActivo.origen_lat;
     const lng = haciaDestino ? viajeActivo.destino_lng : viajeActivo.origen_lng;
     const km = calcularDistanciaHaversine(
@@ -992,7 +1134,7 @@ export default function PantallaInicio() {
       minutos: Math.max(1, Math.round((km / 22) * 60)),
       haciaDestino,
     };
-  }, [viajeActivo, ubicacionConductor]);
+  }, [viajeActivo, ubicacionConductor, rutaVialAproximacion]);
 
   const pasoActualConductor = viajeActivo
     ? indicePasoConductor(viajeActivo.estado)
@@ -1065,32 +1207,31 @@ export default function PantallaInicio() {
                   pinColor="#DC2626"
                 />
                 <Polyline
-                  coordinates={[
-                    {
-                      latitude: viajeActivo.origen_lat,
-                      longitude: viajeActivo.origen_lng,
-                    },
-                    {
-                      latitude: viajeActivo.destino_lat,
-                      longitude: viajeActivo.destino_lng,
-                    },
-                  ]}
-                  strokeColor={colores.primario}
-                  strokeWidth={4}
-                />
-                {ubicacionConductor &&
-                (viajeActivo.estado === 'aceptado' ||
-                  viajeActivo.estado === 'en_camino_origen') ? (
-                  <Polyline
-                    coordinates={[
-                      ubicacionConductor,
+                  coordinates={
+                    rutaVialViaje?.puntos ?? [
                       {
                         latitude: viajeActivo.origen_lat,
                         longitude: viajeActivo.origen_lng,
                       },
-                    ]}
+                      {
+                        latitude: viajeActivo.destino_lat,
+                        longitude: viajeActivo.destino_lng,
+                      },
+                    ]
+                  }
+                  strokeColor={colores.primario}
+                  strokeWidth={4}
+                />
+                {ubicacionConductor && objetivoAproximacion ? (
+                  <Polyline
+                    coordinates={
+                      rutaVialAproximacion?.puntos ?? [
+                        ubicacionConductor,
+                        objetivoAproximacion,
+                      ]
+                    }
                     strokeColor="#F59E0B"
-                    strokeWidth={3}
+                    strokeWidth={3.5}
                     lineDashPattern={[6, 4]}
                   />
                 ) : null}
@@ -1429,6 +1570,9 @@ export default function PantallaInicio() {
                 ).toFixed(2)}{' '}
                 · Califica al pasajero
               </Text>
+              <View style={{ alignItems: 'center', marginBottom: 8 }}>
+                <BadgeMetodoPago metodo={viajeParaCalificar.metodo_pago} />
+              </View>
               <View style={styles.filaEstrellas}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <Pressable
@@ -1537,17 +1681,28 @@ export default function PantallaInicio() {
                     {etiquetaEstadoViaje(viajeActivo.estado)}
                   </Text>
                 </View>
-                <View style={styles.pillPrecioViaje}>
-                  <Text style={styles.textoPrecioViaje}>
-                    S/{' '}
-                    {Number(
-                      viajeActivo.precio_final ?? viajeActivo.precio_inicial,
-                    ).toFixed(2)}
-                  </Text>
+                <View style={styles.columnaPrecioPagoViaje}>
+                  <View style={styles.pillPrecioViaje}>
+                    <Text style={styles.textoPrecioViaje}>
+                      S/{' '}
+                      {Number(
+                        viajeActivo.precio_final ?? viajeActivo.precio_inicial,
+                      ).toFixed(2)}
+                    </Text>
+                  </View>
+                  <BadgeMetodoPago metodo={viajeActivo.metodo_pago} compacto />
                 </View>
               </View>
 
-              {distanciaObjetivoViaje ? (
+              {viajeActivo.estado === 'en_punto_recojo' ||
+              viajeActivo.estado === 'en_camino_origen' ? (
+                <View style={styles.bloqueTemporizadorConductor}>
+                  <TemporizadorEspera
+                    llegadaOrigenAt={viajeActivo.llegada_origen_at}
+                    etiqueta="Esperando al pasajero en punto de recojo"
+                  />
+                </View>
+              ) : distanciaObjetivoViaje ? (
                 <View style={styles.bannerDistanciaViaje}>
                   <Icono nombre="mapa" size={15} color={colores.primario} />
                   <Text style={styles.textoDistanciaViaje}>
@@ -1619,9 +1774,29 @@ export default function PantallaInicio() {
 
               <View style={styles.filaContactoViaje}>
                 <Pressable
+                  style={[styles.botonContacto, styles.botonChat]}
+                  onPress={() => {
+                    marcarChatLeido();
+                    setChatAbierto(true);
+                  }}
+                >
+                  <Icono nombre="mensaje" size={14} color={colores.primario} />
+                  <Text style={[styles.textoContacto, styles.textoChat]}>
+                    Chat
+                  </Text>
+                  {chatNoLeidos > 0 ? (
+                    <View style={styles.badgeNoLeidos}>
+                      <Text style={styles.textoNoLeidos}>
+                        {chatNoLeidos > 9 ? '9+' : chatNoLeidos}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+                <Pressable
                   style={[styles.botonContacto, styles.botonLlamar]}
                   onPress={() => void llamarPasajero()}
                 >
+                  <Icono nombre="telefono" size={14} color={colores.secundario} />
                   <Text style={[styles.textoContacto, styles.textoLlamar]}>
                     Llamar
                   </Text>
@@ -1636,10 +1811,11 @@ export default function PantallaInicio() {
                 </Pressable>
                 <Pressable
                   style={[styles.botonContacto, styles.botonNavegar]}
-                  onPress={() => void abrirNavegacionMaps()}
+                  onPress={abrirNavegacionMaps}
                 >
+                  <Icono nombre="navegacion" size={14} color={colores.primario} />
                   <Text style={[styles.textoContacto, styles.textoNavegar]}>
-                    Navegar
+                    Ir
                   </Text>
                 </Pressable>
               </View>
@@ -1653,7 +1829,8 @@ export default function PantallaInicio() {
                     tamano="lg"
                   />
                 ) : null}
-                {viajeActivo.estado === 'en_camino_origen' ? (
+                {viajeActivo.estado === 'en_punto_recojo' ||
+                viajeActivo.estado === 'en_camino_origen' ? (
                   <Button
                     label="Iniciar viaje"
                     variante="accent"
@@ -1672,7 +1849,8 @@ export default function PantallaInicio() {
                   />
                 ) : null}
                 {viajeActivo.estado === 'aceptado' ||
-                viajeActivo.estado === 'en_camino_origen' ? (
+                viajeActivo.estado === 'en_camino_origen' ||
+                viajeActivo.estado === 'en_punto_recojo' ? (
                   <Button
                     label="Cancelar viaje"
                     variante="secundario"
@@ -1735,9 +1913,12 @@ export default function PantallaInicio() {
                       style={[styles.tarjetaSolicitud, sombras.suave]}
                     >
                       <View style={styles.cabeceraSolicitud}>
-                        <Text style={styles.solicitudPrecio}>
-                          S/ {precioBase.toFixed(2)}
-                        </Text>
+                        <View style={styles.filaPrecioPagoSolicitud}>
+                          <Text style={styles.solicitudPrecio}>
+                            S/ {precioBase.toFixed(2)}
+                          </Text>
+                          <BadgeMetodoPago metodo={solicitud.metodo_pago} compacto />
+                        </View>
                         <View style={styles.pillDistanciaSolicitud}>
                           <Text style={styles.textoDistanciaSolicitud}>
                             {distanciaKm < 1
@@ -1859,6 +2040,22 @@ export default function PantallaInicio() {
           ) : null}
         </View>
       </ScrollView>
+
+      {chatActivoId && idConductor ? (
+        <ChatViajeModal
+          visible={chatAbierto}
+          onCerrar={() => setChatAbierto(false)}
+          mensajes={mensajesChat}
+          usuarioId={idConductor}
+          rolUsuario="conductor"
+          nombreContraparte={perfilPasajero?.nombre ?? 'Tu pasajero'}
+          subtituloContraparte={
+            perfilPasajero?.telefono || 'Pasajero Haku Ride'
+          }
+          enviando={enviandoChat}
+          onEnviar={enviarMensajeChat}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -2363,13 +2560,17 @@ const styles = StyleSheet.create({
   },
   filaContactoViaje: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 6,
     marginBottom: 12,
   },
   botonContacto: {
     flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 4,
     borderRadius: radios.md,
     paddingVertical: 10,
+    paddingHorizontal: 4,
     alignItems: 'center',
     borderWidth: 1,
   },
@@ -2623,5 +2824,38 @@ const styles = StyleSheet.create({
   },
   botonEnviarContra: {
     minWidth: 74,
+  },
+  columnaPrecioPagoViaje: {
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  bloqueTemporizadorConductor: {
+    marginBottom: 10,
+  },
+  filaPrecioPagoSolicitud: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  botonChat: {
+    backgroundColor: colores.primarioSuave,
+    borderColor: '#DDD6FE',
+  },
+  textoChat: {
+    color: colores.primario,
+  },
+  badgeNoLeidos: {
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    backgroundColor: colores.peligro,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  textoNoLeidos: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
 });

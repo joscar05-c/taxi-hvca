@@ -2,10 +2,13 @@ export type UserRole = 'pasajero' | 'conductor' | 'admin';
 
 export type RiderStatus = 'disponible' | 'en_viaje' | 'offline';
 
+export type MetodoPago = 'efectivo' | 'yape' | 'plin';
+
 export type SolicitudEstado =
   | 'buscando'
   | 'aceptado'
   | 'en_camino_origen'
+  | 'en_punto_recojo'
   | 'en_curso'
   | 'completado'
   | 'cancelada';
@@ -53,9 +56,11 @@ export interface SolicitudViaje {
   destino_direccion?: string | null;
   distancia_km?: number | null;
   precio_inicial: number;
+  metodo_pago?: MetodoPago;
   estado: SolicitudEstado;
   conductor_id: string | null;
   precio_final: number | null;
+  llegada_origen_at?: string | null;
   calificacion_conductor?: number | null;
   calificacion_pasajero?: number | null;
   comentario_calificacion?: string | null;

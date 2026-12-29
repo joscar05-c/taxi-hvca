@@ -769,4 +769,18 @@ export const authRepository = {
       updated_at: ahora,
     });
   },
+
+  async actualizarPushToken(token: string): Promise<void> {
+    const user = auth.currentUser;
+    const limpio = token.trim();
+    if (!user || !limpio) return;
+
+    const docRef = doc(db, COLECCION_PERFILES, user.uid);
+    const ahora = new Date().toISOString();
+    await updateDoc(docRef, {
+      push_token: limpio,
+      push_token_updated_at: ahora,
+      updated_at: ahora,
+    });
+  },
 };
