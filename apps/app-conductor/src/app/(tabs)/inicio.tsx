@@ -236,7 +236,8 @@ export default function PantallaInicio() {
     return authRepository.suscribirPerfil(idPasajeroActivo, setPerfilPasajero);
   }, [idPasajeroActivo]);
 
-  // Modo simulación Huancavelica para desarrollo y emuladores
+  // Modo simulación Huancavelica (habilitado únicamente en builds de desarrollo)
+  const permitirSimulador = __DEV__;
   const [simularHuancavelica, setSimularHuancavelica] = useState(false);
   const [simulandoMovimiento, setSimulandoMovimiento] = useState(false);
   const [puntoSimulado, setPuntoSimulado] = useState<PuntoSimulacionHvca>(
@@ -245,22 +246,22 @@ export default function PantallaInicio() {
   const [posicionSimulada, setPosicionSimulada] = useState<Coordenadas | null>(null);
 
   const esEmuladorFueraDeHvca = useMemo(() => {
-    if (!coords) return false;
+    if (!permitirSimulador || !coords) return false;
     return estaFueraDeHuancavelica(coords);
-  }, [coords]);
+  }, [permitirSimulador, coords]);
 
   useEffect(() => {
-    if (esEmuladorFueraDeHvca) {
+    if (permitirSimulador && esEmuladorFueraDeHvca) {
       setSimularHuancavelica(true);
     }
-  }, [esEmuladorFueraDeHvca]);
+  }, [permitirSimulador, esEmuladorFueraDeHvca]);
 
   useEffect(() => {
-    void setModoSimulacionUbicacion(simularHuancavelica);
-  }, [simularHuancavelica]);
+    void setModoSimulacionUbicacion(permitirSimulador && simularHuancavelica);
+  }, [permitirSimulador, simularHuancavelica]);
 
   const ubicacionConductor = useMemo<Coordenadas | null>(() => {
-    if (simularHuancavelica) {
+    if (permitirSimulador && simularHuancavelica) {
       if (simulandoMovimiento && posicionSimulada) {
         return posicionSimulada;
       }
@@ -270,7 +271,7 @@ export default function PantallaInicio() {
       return { latitude: coords.latitude, longitude: coords.longitude };
     }
     return extraerCoordenadasPerfil(perfil);
-  }, [simularHuancavelica, simulandoMovimiento, posicionSimulada, puntoSimulado, coords, perfil]);
+  }, [permitirSimulador, simularHuancavelica, simulandoMovimiento, posicionSimulada, puntoSimulado, coords, perfil]);
 
   // Solicitar ubicación inmediatamente al abrir la app para mostrar mapa y dirección exacta
   useEffect(() => {
@@ -375,7 +376,7 @@ export default function PantallaInicio() {
 
   // Simulador de desplazamiento continuo en Huancavelica para pruebas en emulador
   useEffect(() => {
-    if (!simularHuancavelica || !simulandoMovimiento) {
+    if (!permitirSimulador || !simularHuancavelica || !simulandoMovimiento) {
       return;
     }
 
@@ -1158,42 +1159,46 @@ export default function PantallaInicio() {
             </Pressable>
           </View>
 
-          {/* Controles inferiores sobre el mapa: chip discreto simulador + centrar/ruta */}
+          {/* Controles inferiores sobre el mapa: chip discreto simulador (solo dev) + centrar/ruta */}
           <View pointerEvents="box-none" style={styles.hudInferior}>
-            <Pressable
-              onPress={() => setMostrarSimulador((prev) => !prev)}
-              style={({ pressed }) => [
-                styles.chipModoDemo,
-                simularHuancavelica && styles.chipModoDemoActivo,
-                sombras.suave,
-                pressed && styles.presionadoSuave,
-              ]}
-            >
-              <View
-                style={[
-                  styles.puntoDemo,
-                  {
-                    backgroundColor: simulandoMovimiento
-                      ? colores.accent
-                      : simularHuancavelica
-                        ? colores.exito
-                        : colores.textoSuave,
-                  },
-                ]}
-              />
-              <Text
-                style={[
-                  styles.textoModoDemo,
-                  simularHuancavelica && styles.textoModoDemoActivo,
+            {permitirSimulador ? (
+              <Pressable
+                onPress={() => setMostrarSimulador((prev) => !prev)}
+                style={({ pressed }) => [
+                  styles.chipModoDemo,
+                  simularHuancavelica && styles.chipModoDemoActivo,
+                  sombras.suave,
+                  pressed && styles.presionadoSuave,
                 ]}
               >
-                {simularHuancavelica
-                  ? simulandoMovimiento
-                    ? 'Simulando'
-                    : 'Demo ON'
-                  : 'Simulador'}
-              </Text>
-            </Pressable>
+                <View
+                  style={[
+                    styles.puntoDemo,
+                    {
+                      backgroundColor: simulandoMovimiento
+                        ? colores.accent
+                        : simularHuancavelica
+                          ? colores.exito
+                          : colores.textoSuave,
+                    },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.textoModoDemo,
+                    simularHuancavelica && styles.textoModoDemoActivo,
+                  ]}
+                >
+                  {simularHuancavelica
+                    ? simulandoMovimiento
+                      ? 'Simulando'
+                      : 'Demo ON'
+                    : 'Simulador'}
+                </Text>
+              </Pressable>
+            ) : (
+              <View />
+            )}
 
             <View style={styles.filaControlesMapa}>
               {viajeActivo ? (
@@ -1316,8 +1321,11 @@ export default function PantallaInicio() {
             </View>
           ) : null}
 
-          {/* Aviso puntual solo si el emulador está fuera de Huancavelica y la simulación apagada */}
-          {esEmuladorFueraDeHvca && !simularHuancavelica && !mostrarSimulador ? (
+          {/* Aviso puntual solo en desarrollo si el emulador está fuera de Huancavelica */}
+          {permitirSimulador &&
+          esEmuladorFueraDeHvca &&
+          !simularHuancavelica &&
+          !mostrarSimulador ? (
             <Pressable
               style={styles.avisoRequisito}
               onPress={() => setMostrarSimulador(true)}
@@ -1328,8 +1336,8 @@ export default function PantallaInicio() {
             </Pressable>
           ) : null}
 
-          {/* Panel colapsable de Simulación Huancavelica */}
-          {mostrarSimulador ? (
+          {/* Panel colapsable de Simulación Huancavelica (solo desarrollo) */}
+          {permitirSimulador && mostrarSimulador ? (
             <View style={[styles.cardSimulador, sombras.suave]}>
               <View style={styles.filaSimuladorHeader}>
                 <View style={styles.textosSimulador}>

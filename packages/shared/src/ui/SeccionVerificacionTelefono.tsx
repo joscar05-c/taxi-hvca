@@ -332,7 +332,7 @@ export function SeccionVerificacionTelefono({
           <Text style={styles.labelCampo}>Número registrado:</Text>
           <Text style={styles.valorTelefono}>{perfil.telefono}</Text>
           <Text style={styles.subtextoVerificado}>
-            Tu cuenta cuenta con autenticación y número verificado contra números falsos.
+            Tu cuenta ya dispone de autenticación y número verificado contra números falsos.
           </Text>
 
           <Button

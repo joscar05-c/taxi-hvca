@@ -15,7 +15,7 @@ export default function VerificacionTelefonoRedirect() {
 
   return (
     <View style={styles.container}>
-      <ActivityIndicator size="large" color="#1A3A8F" />
+      <ActivityIndicator size="large" color="#6D28D9" />
     </View>
   );
 }

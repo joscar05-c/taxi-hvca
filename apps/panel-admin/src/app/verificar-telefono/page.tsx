@@ -194,7 +194,7 @@ function VerificarTelefonoContenido() {
         </div>
         <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-400 border border-emerald-500/20 mb-2">
           <ShieldCheck className="h-3.5 w-3.5" />
-          <span>VERIFICACIÓN SMS · TAXI HVCA</span>
+          <span>VERIFICACIÓN SMS · HAKU RIDE</span>
         </div>
         <h1 className="text-xl font-bold text-white">Confirma que eres tú</h1>
         <p className="mt-1.5 text-xs text-gray-400">

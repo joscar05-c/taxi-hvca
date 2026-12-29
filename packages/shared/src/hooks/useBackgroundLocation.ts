@@ -63,10 +63,10 @@ export function useBackgroundLocation(
           timeInterval: 5000,
           deferredUpdatesInterval: 5000,
           foregroundService: {
-            notificationTitle: 'Taxi HVCA Conductor activo',
+            notificationTitle: 'Haku Ride Conductor activo',
             notificationBody:
               'Compartiendo tu ubicación para viajes y solicitudes cercanas.',
-            notificationColor: '#1A3A8F',
+            notificationColor: '#6D28D9',
           },
         });
       }

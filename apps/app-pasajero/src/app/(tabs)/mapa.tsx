@@ -82,7 +82,7 @@ function textoEstadoViaje(estado: SolicitudEstado): string {
     case 'en_curso':
       return 'Viaje en curso hacia tu destino.';
     case 'completado':
-      return 'Viaje completado. ¡Gracias por viajar con Taxi HVCA!';
+      return 'Viaje completado. ¡Gracias por viajar con Haku Ride!';
     case 'cancelada':
       return 'El viaje fue cancelado.';
     case 'buscando':
@@ -401,7 +401,7 @@ export default function PantallaMapa() {
     moverCamaraA(punto);
     setMensaje(
       fuera
-        ? 'Emulador fuera de Huancavelica: centrado en Plaza de Armas.'
+        ? 'Ubicación fuera de Huancavelica: mapa centrado en Plaza de Armas.'
         : 'Mapa centrado en tu ubicación actual.',
     );
   }
@@ -428,7 +428,7 @@ export default function PantallaMapa() {
     }
     setMensaje(
       fuera
-        ? 'Origen fijado en Plaza de Armas (emulador). Elige tu destino.'
+        ? 'Origen fijado en Plaza de Armas. Ajusta el punto o elige tu destino.'
         : 'Origen actualizado con tu GPS actual.',
     );
   }
@@ -930,7 +930,7 @@ export default function PantallaMapa() {
         ? 'Ajusta tu recogida'
         : primerNombre
           ? `Hola, ${primerNombre}`
-          : 'Taxi HVCA';
+          : 'Haku Ride';
 
   const colorPuntoSuperior = enViaje
     ? viajeAceptado.estado === 'cancelada'
