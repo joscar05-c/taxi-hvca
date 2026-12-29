@@ -43,7 +43,40 @@ export interface ResultadoBusquedaLugares {
 }
 
 const RADIO_RESTRICCION_METROS = 25000;
-const RADIO_MAX_OSM_KM = 60;
+const RADIO_MAX_HVCA_KM = 35;
+const TIMEOUT_BUSQUEDA_MS = 5000;
+
+/**
+ * Envuelve `fetch` con un tiempo máximo de espera combinado con un `AbortSignal`
+ * externo para evitar que la búsqueda quede colgada en redes móviles lentas.
+ */
+async function fetchConTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = TIMEOUT_BUSQUEDA_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  const externo = init.signal;
+  const alAbortarExterno = () => controller.abort();
+
+  if (externo) {
+    if (externo.aborted) {
+      controller.abort();
+    } else {
+      externo.addEventListener('abort', alAbortarExterno, { once: true });
+    }
+  }
+
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    if (externo) {
+      externo.removeEventListener('abort', alAbortarExterno);
+    }
+  }
+}
 
 /**
  * Genera un token UUID v4 por sesión de autocompletado de Google Places
@@ -127,35 +160,38 @@ async function buscarConGooglePlacesNew(
   if (!opciones.apiKey) return null;
 
   try {
-    const resp = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
-      method: 'POST',
-      headers: construirHeadersGoogle(
-        opciones.apiKey,
-        'suggestions.placePrediction.placeId,suggestions.placePrediction.text,suggestions.placePrediction.structuredFormat,suggestions.placePrediction.distanceMeters',
-        opciones.androidPackage,
-        opciones.androidCert,
-      ),
-      body: JSON.stringify({
-        input: query,
-        languageCode: 'es',
-        regionCode: 'PE',
-        origin: {
-          latitude: referencia.latitude,
-          longitude: referencia.longitude,
-        },
-        locationRestriction: {
-          circle: {
-            center: {
-              latitude: HUANCAVELICA_CENTRO.latitude,
-              longitude: HUANCAVELICA_CENTRO.longitude,
-            },
-            radius: RADIO_RESTRICCION_METROS,
+    const resp = await fetchConTimeout(
+      'https://places.googleapis.com/v1/places:autocomplete',
+      {
+        method: 'POST',
+        headers: construirHeadersGoogle(
+          opciones.apiKey,
+          'suggestions.placePrediction.placeId,suggestions.placePrediction.text,suggestions.placePrediction.structuredFormat,suggestions.placePrediction.distanceMeters',
+          opciones.androidPackage,
+          opciones.androidCert,
+        ),
+        body: JSON.stringify({
+          input: query,
+          languageCode: 'es',
+          regionCode: 'PE',
+          origin: {
+            latitude: referencia.latitude,
+            longitude: referencia.longitude,
           },
-        },
-        ...(opciones.sessionToken ? { sessionToken: opciones.sessionToken } : {}),
-      }),
-      signal: opciones.signal,
-    });
+          locationRestriction: {
+            circle: {
+              center: {
+                latitude: HUANCAVELICA_CENTRO.latitude,
+                longitude: HUANCAVELICA_CENTRO.longitude,
+              },
+              radius: RADIO_RESTRICCION_METROS,
+            },
+          },
+          ...(opciones.sessionToken ? { sessionToken: opciones.sessionToken } : {}),
+        }),
+        signal: opciones.signal,
+      },
+    );
 
     if (!resp.ok) {
       return { sugerencias: [], bloqueado: resp.status === 403 || resp.status === 401 };
@@ -212,6 +248,106 @@ async function buscarConGooglePlacesNew(
 }
 
 /**
+ * 1b) Respaldo inteligente en Google Places API (New) — Text Search.
+ * Resuelve búsquedas aproximadas o nombres parciales en Huancavelica
+ * (ej. "Luna Pizarro" -> "Pizarro, Huancavelica") cuando Autocomplete devuelve 0.
+ * Filtra estrictamente dentro de RADIO_MAX_HVCA_KM para nunca mezclar resultados de otras ciudades.
+ */
+async function buscarConGoogleSearchText(
+  query: string,
+  referencia: Coordenadas,
+  opciones: OpcionesBusquedaLugares,
+): Promise<SugerenciaLugar[]> {
+  if (!opciones.apiKey) return [];
+
+  try {
+    const textoConsulta = normalizarTexto(query).includes('huancavelica')
+      ? query
+      : `${query}, Huancavelica`;
+    const resp = await fetchConTimeout(
+      'https://places.googleapis.com/v1/places:searchText',
+      {
+        method: 'POST',
+        headers: construirHeadersGoogle(
+          opciones.apiKey,
+          'places.id,places.displayName,places.formattedAddress,places.location',
+          opciones.androidPackage,
+          opciones.androidCert,
+        ),
+        body: JSON.stringify({
+          textQuery: textoConsulta,
+          languageCode: 'es',
+          regionCode: 'PE',
+          maxResultCount: 6,
+          locationBias: {
+            circle: {
+              center: {
+                latitude: HUANCAVELICA_CENTRO.latitude,
+                longitude: HUANCAVELICA_CENTRO.longitude,
+              },
+              radius: RADIO_RESTRICCION_METROS,
+            },
+          },
+        }),
+        signal: opciones.signal,
+      },
+    );
+
+    if (!resp.ok) return [];
+
+    const data = (await resp.json()) as {
+      places?: Array<{
+        id?: string;
+        displayName?: { text?: string };
+        formattedAddress?: string;
+        location?: { latitude?: number; longitude?: number };
+      }>;
+    };
+
+    const lista: SugerenciaLugar[] = [];
+    for (const p of data.places ?? []) {
+      const lat = p.location?.latitude;
+      const lng = p.location?.longitude;
+      if (typeof lat !== 'number' || typeof lng !== 'number') continue;
+
+      const distHvca = calcularDistanciaHaversine(
+        HUANCAVELICA_CENTRO.latitude,
+        HUANCAVELICA_CENTRO.longitude,
+        lat,
+        lng,
+      );
+      if (distHvca > RADIO_MAX_HVCA_KM) continue;
+
+      const titulo =
+        p.displayName?.text?.trim() || p.formattedAddress?.trim() || '';
+      if (!titulo) continue;
+      const subtitulo = p.formattedAddress?.trim() || 'Huancavelica, Perú';
+
+      lista.push({
+        id: `gpt-${p.id ?? `${lat.toFixed(4)}-${lng.toFixed(4)}`}`,
+        placeId: p.id,
+        titulo,
+        subtitulo,
+        direccionCompleta: subtitulo,
+        fuente: 'google_places',
+        coords: { latitude: lat, longitude: lng },
+        distanciaKm: calcularDistanciaHaversine(
+          referencia.latitude,
+          referencia.longitude,
+          lat,
+          lng,
+        ),
+      });
+    }
+
+    return lista.sort((a, b) => (a.distanciaKm ?? 999) - (b.distanciaKm ?? 999));
+  } catch (e) {
+    if (opciones.signal?.aborted) throw e;
+    return [];
+  }
+}
+
+/**
  * 2) Intento alternativo: Google Places API clásica (por si la clave tiene Places Legacy habilitada).
  */
 async function buscarConGooglePlacesLegacy(
@@ -246,7 +382,7 @@ async function buscarConGooglePlacesLegacy(
         .toUpperCase();
     }
 
-    const resp = await fetch(
+    const resp = await fetchConTimeout(
       `https://maps.googleapis.com/maps/api/place/autocomplete/json?${params.toString()}`,
       { headers, signal: opciones.signal },
     );
@@ -325,10 +461,13 @@ async function buscarConPhoton(
       limit: '8',
     });
 
-    const resp = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, {
-      headers: { Accept: 'application/json' },
-      signal,
-    });
+    const resp = await fetchConTimeout(
+      `https://photon.komoot.io/api/?${params.toString()}`,
+      {
+        headers: { Accept: 'application/json' },
+        signal,
+      },
+    );
     if (!resp.ok) return [];
 
     const data = (await resp.json()) as {
@@ -368,7 +507,7 @@ async function buscarConPhoton(
         lat,
         lng,
       );
-      if (distHvca > RADIO_MAX_OSM_KM) continue;
+      if (distHvca > RADIO_MAX_HVCA_KM) continue;
 
       const calle = [props.street, props.housenumber].filter(Boolean).join(' ').trim();
       const titulo = (props.name || calle || props.district || '').trim();
@@ -432,7 +571,7 @@ async function buscarConGeocoderNativo(
           loc.latitude,
           loc.longitude,
         );
-        return d <= RADIO_MAX_OSM_KM;
+        return d <= RADIO_MAX_HVCA_KM;
       })
       .map((loc, idx) => {
         const coords: Coordenadas = {
@@ -486,20 +625,31 @@ export async function buscarDirecciones(
         googleBloqueado: false,
       };
     }
+
     if (resNew?.bloqueado) {
       googleBloqueado = true;
-    }
-
-    const resLegacy = await buscarConGooglePlacesLegacy(limpio, referencia, opciones);
-    if (resLegacy && resLegacy.sugerencias.length > 0) {
-      return {
-        sugerencias: resLegacy.sugerencias,
-        fuenteUsada: 'google_places',
-        googleBloqueado: false,
-      };
-    }
-    if (resLegacy?.bloqueado) {
-      googleBloqueado = true;
+    } else if (resNew) {
+      // Places New respondió 200 OK pero sin autocompletado exacto: intentar Text Search en Huancavelica
+      const resText = await buscarConGoogleSearchText(limpio, referencia, opciones);
+      if (resText.length > 0) {
+        return {
+          sugerencias: resText,
+          fuenteUsada: 'google_places',
+          googleBloqueado: false,
+        };
+      }
+    } else {
+      const resLegacy = await buscarConGooglePlacesLegacy(limpio, referencia, opciones);
+      if (resLegacy && resLegacy.sugerencias.length > 0) {
+        return {
+          sugerencias: resLegacy.sugerencias,
+          fuenteUsada: 'google_places',
+          googleBloqueado: false,
+        };
+      }
+      if (resLegacy?.bloqueado) {
+        googleBloqueado = true;
+      }
     }
   }
 

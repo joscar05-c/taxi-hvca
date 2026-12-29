@@ -71,7 +71,14 @@ export function BuscadorDireccionesModal({
   const [resolviendoId, setResolviendoId] = useState<string | null>(null);
   const [errorBusqueda, setErrorBusqueda] = useState<string | null>(null);
 
-  const referencia = origenReferencia ?? HUANCAVELICA_CENTRO;
+  const referenciaLat =
+    origenReferencia?.latitude ?? HUANCAVELICA_CENTRO.latitude;
+  const referenciaLng =
+    origenReferencia?.longitude ?? HUANCAVELICA_CENTRO.longitude;
+  const referencia = useMemo<Coordenadas>(
+    () => ({ latitude: referenciaLat, longitude: referenciaLng }),
+    [referenciaLat, referenciaLng],
+  );
 
   // Reiniciar estado y token de sesión cada vez que se abre el buscador
   useEffect(() => {
@@ -318,10 +325,10 @@ export function BuscadorDireccionesModal({
             mostrandoResultados && !buscando ? (
               <View style={styles.cajaVacio}>
                 <Text style={styles.tituloVacio}>
-                  No encontramos &ldquo;{consulta.trim()}&rdquo;
+                  No encontramos &ldquo;{consulta.trim()}&rdquo; en Huancavelica
                 </Text>
                 <Text style={styles.textoVacio}>
-                  Prueba escribir el nombre del jirón, avenida o barrio (ej. Virrey Toledo, Manchego Muñoz, San Cristóbal), o fíjalo directo en el mapa.
+                  La búsqueda está enfocada solo en Huancavelica. Prueba con otra palabra (ej. Pizarro, Virrey Toledo, Hospital, Terminal) o fíjalo directo en el mapa.
                 </Text>
                 <Pressable
                   onPress={onElegirEnMapa}

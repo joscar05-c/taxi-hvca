@@ -32,6 +32,7 @@ import {
   authRepository,
   avanzarHaciaDestino,
   calcularDistanciaHaversine,
+  calcularRegionEncuadre,
   colores,
   dispararHaptic,
   estaFueraDeHuancavelica,
@@ -507,10 +508,7 @@ export default function PantallaInicio() {
     if (ubicacionConductor) {
       puntos.push(ubicacionConductor);
     }
-    mapRef.current.fitToCoordinates(puntos, {
-      edgePadding: { top: 80, right: 44, bottom: 56, left: 44 },
-      animated: true,
-    });
+    mapRef.current.animateToRegion(calcularRegionEncuadre(puntos), 450);
   }
 
   function alternarSeguirConductor() {

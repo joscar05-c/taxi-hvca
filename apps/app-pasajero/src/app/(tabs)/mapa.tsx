@@ -32,6 +32,7 @@ import {
   TemporizadorEspera,
   authRepository,
   calcularDistanciaHaversine,
+  calcularRegionEncuadre,
   calcularRumboGrados,
   calcularTarifa,
   colores,
@@ -455,10 +456,10 @@ export default function PantallaMapa() {
   }
 
   function ajustarRutaEnMapa(origen: Coordenadas, destino: Coordenadas) {
-    mapRef.current?.fitToCoordinates([origen, destino], {
-      edgePadding: { top: 100, right: 60, bottom: 320, left: 60 },
-      animated: true,
-    });
+    mapRef.current?.animateToRegion(
+      calcularRegionEncuadre([origen, destino]),
+      450,
+    );
   }
 
   function centrarEnHuancavelica(punto: Coordenadas = HUANCAVELICA_CENTRO) {
@@ -1257,10 +1258,7 @@ export default function PantallaMapa() {
       (p): p is Coordenadas => Boolean(p),
     );
     if (puntos.length >= 2) {
-      mapRef.current.fitToCoordinates(puntos, {
-        edgePadding: { top: 96, right: 60, bottom: 320, left: 60 },
-        animated: true,
-      });
+      mapRef.current.animateToRegion(calcularRegionEncuadre(puntos), 450);
     } else if (puntos[0]) {
       moverCamaraA(puntos[0], 0.015);
     }

@@ -36,12 +36,14 @@ export type {
 export {
   avanzarHaciaDestino,
   calcularDistanciaHaversine,
+  calcularRegionEncuadre,
   calcularRumboGrados,
   estaFueraDeHuancavelica,
   extraerCoordenadasPerfil,
   formatearReferenciaHuancavelica,
   obtenerDireccionLegible,
 } from './utils/geo';
+export type { RegionMapa } from './utils/geo';
 export {
   buscarDirecciones,
   generarSessionToken,

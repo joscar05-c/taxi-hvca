@@ -9,6 +9,66 @@ import {
 
 const RADIO_TIERRA_KM = 6371;
 
+export interface RegionMapa {
+  latitude: number;
+  longitude: number;
+  latitudeDelta: number;
+  longitudeDelta: number;
+}
+
+/**
+ * Calcula una región centrada con margen seguro para encuadrar uno o varios
+ * puntos en el mapa usando `animateToRegion`. Evita el bug de `fitToCoordinates`
+ * en Android cuando `edgePadding` supera la altura del contenedor del mapa.
+ */
+export function calcularRegionEncuadre(
+  puntos: Coordenadas[],
+  opciones?: {
+    factorMargen?: number;
+    deltaMinimo?: number;
+    deltaMaximo?: number;
+  },
+): RegionMapa {
+  const validos = puntos.filter(
+    (p) => Number.isFinite(p.latitude) && Number.isFinite(p.longitude),
+  );
+  const primero = validos[0];
+  if (!primero) {
+    return {
+      latitude: HUANCAVELICA_CENTRO.latitude,
+      longitude: HUANCAVELICA_CENTRO.longitude,
+      latitudeDelta: 0.012,
+      longitudeDelta: 0.012,
+    };
+  }
+
+  const factor = opciones?.factorMargen ?? 1.85;
+  const deltaMin = opciones?.deltaMinimo ?? 0.0065;
+  const deltaMax = opciones?.deltaMaximo ?? 0.25;
+
+  let minLat = primero.latitude;
+  let maxLat = primero.latitude;
+  let minLng = primero.longitude;
+  let maxLng = primero.longitude;
+
+  for (const p of validos) {
+    if (p.latitude < minLat) minLat = p.latitude;
+    if (p.latitude > maxLat) maxLat = p.latitude;
+    if (p.longitude < minLng) minLng = p.longitude;
+    if (p.longitude > maxLng) maxLng = p.longitude;
+  }
+
+  const spanLat = maxLat - minLat;
+  const spanLng = maxLng - minLng;
+
+  return {
+    latitude: (minLat + maxLat) / 2,
+    longitude: (minLng + maxLng) / 2,
+    latitudeDelta: Math.min(deltaMax, Math.max(spanLat * factor, deltaMin)),
+    longitudeDelta: Math.min(deltaMax, Math.max(spanLng * factor, deltaMin)),
+  };
+}
+
 /**
  * Distancia en kilómetros entre dos coordenadas usando la fórmula de
  * Haversine (superficie esférica). Aproximada, no toma relieve.
