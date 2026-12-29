@@ -31,6 +31,15 @@ service firebase.storage {
         request.resource.contentType.matches('image/.*');
     }
 
+    // Comprobantes de recarga Yape/Plin de conductores (máx 5 MB imagen)
+    match /comprobantes_recarga/{userId}/{fileName} {
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      allow write: if isAuthenticated() &&
+        (request.auth.uid == userId || isAdmin()) &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

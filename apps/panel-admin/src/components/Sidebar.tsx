@@ -14,6 +14,7 @@ import {
   Radio,
   ShieldAlert,
   ShieldCheck,
+  Wallet,
 } from 'lucide-react';
 
 import { db } from '../lib/firebase';
@@ -24,26 +25,43 @@ export function Sidebar() {
   const pathname = usePathname();
   const { user, profile, logout } = useAuth();
   const [sosActivas, setSosActivas] = useState(0);
+  const [recargasPendientes, setRecargasPendientes] = useState(0);
 
   useEffect(() => {
-    const q = query(
+    const qSos = query(
       collection(db, 'alertas_sos'),
       where('estado', '==', 'activa'),
     );
-    return onSnapshot(
-      q,
+    const unsubSos = onSnapshot(
+      qSos,
       (snap) => setSosActivas(snap.size),
       () => undefined,
     );
+
+    const qRec = query(
+      collection(db, 'solicitudes_recarga'),
+      where('estado', '==', 'pendiente'),
+    );
+    const unsubRec = onSnapshot(
+      qRec,
+      (snap) => setRecargasPendientes(snap.size),
+      () => undefined,
+    );
+
+    return () => {
+      unsubSos();
+      unsubRec();
+    };
   }, []);
 
   const navItems = [
-    { href: '/admin', label: 'Panel General', icon: LayoutDashboard, badge: 0 },
-    { href: '/admin/usuarios', label: 'Usuarios y Perfiles', icon: Users, badge: 0 },
-    { href: '/admin/viajes', label: 'Viajes en Vivo', icon: Car, badge: 0 },
-    { href: '/admin/ofertas', label: 'Ofertas Conductores', icon: BadgeDollarSign, badge: 0 },
-    { href: '/admin/sos', label: 'Emergencias SOS', icon: ShieldAlert, badge: sosActivas },
-    { href: '/admin/configuracion', label: 'Configuración', icon: Settings, badge: 0 },
+    { href: '/admin', label: 'Panel General', icon: LayoutDashboard, badge: 0, badgeTipo: 'alerta' as const },
+    { href: '/admin/usuarios', label: 'Usuarios y Perfiles', icon: Users, badge: 0, badgeTipo: 'alerta' as const },
+    { href: '/admin/viajes', label: 'Viajes en Vivo', icon: Car, badge: 0, badgeTipo: 'alerta' as const },
+    { href: '/admin/ofertas', label: 'Ofertas Conductores', icon: BadgeDollarSign, badge: 0, badgeTipo: 'alerta' as const },
+    { href: '/admin/recargas', label: 'Recargas Yape/Plin', icon: Wallet, badge: recargasPendientes, badgeTipo: 'acento' as const },
+    { href: '/admin/sos', label: 'Emergencias SOS', icon: ShieldAlert, badge: sosActivas, badgeTipo: 'alerta' as const },
+    { href: '/admin/configuracion', label: 'Configuración', icon: Settings, badge: 0, badgeTipo: 'alerta' as const },
   ];
 
   return (
@@ -66,12 +84,12 @@ export function Sidebar() {
         </div>
 
         {/* Realtime Status Indicator */}
-        <div className="mt-5 flex items-center justify-between rounded-xl bg-gray-900/80 px-3.5 py-2.5 border border-gray-800/80">
+        <div className="mt-5 flex items-center justify-between rounded-xl bg-violet-950/50 px-3.5 py-2.5 border border-violet-500/20">
           <div className="flex items-center gap-2">
-            <Radio className="h-4 w-4 text-emerald-400 animate-pulse" />
-            <span className="text-xs font-medium text-gray-300">Firebase Firestore</span>
+            <Radio className="h-4 w-4 text-[#FACC15] animate-pulse" />
+            <span className="text-xs font-medium text-violet-100">Firebase Firestore</span>
           </div>
-          <span className="h-2 w-2 rounded-full bg-emerald-400" />
+          <span className="h-2 w-2 rounded-full bg-[#FACC15]" />
         </div>
       </div>
 
@@ -102,7 +120,13 @@ export function Sidebar() {
               />
               <span className="flex-1">{item.label}</span>
               {item.badge > 0 ? (
-                <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white animate-pulse">
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                    item.badgeTipo === 'acento'
+                      ? 'bg-[#FACC15] text-[#18181B]'
+                      : 'bg-rose-600 text-white animate-pulse'
+                  }`}
+                >
                   {item.badge}
                 </span>
               ) : null}
@@ -118,10 +142,10 @@ export function Sidebar() {
             <img
               src={user.photoURL}
               alt="Avatar"
-              className="h-10 w-10 rounded-full object-cover border border-emerald-500/30"
+              className="h-10 w-10 rounded-full object-cover border border-[#FACC15]/50"
             />
           ) : (
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600/20 text-emerald-400 border border-emerald-500/40 font-bold text-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#6D28D9]/30 text-[#FACC15] border border-[#FACC15]/40 font-bold text-sm">
               {(profile?.nombre || user?.email || 'A').slice(0, 2).toUpperCase()}
             </div>
           )}
@@ -135,7 +159,7 @@ export function Sidebar() {
             </p>
           </div>
 
-          <ShieldCheck className="h-4 w-4 text-emerald-400 flex-shrink-0" />
+          <ShieldCheck className="h-4 w-4 text-[#FACC15] flex-shrink-0" />
         </div>
 
         <button

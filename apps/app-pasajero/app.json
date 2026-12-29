@@ -18,14 +18,14 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.joscar03.dev.apppasajero",
+      "bundleIdentifier": "com.koddecs.hakuride",
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Necesitamos tu ubicación para mostrarte el mapa y fijar el origen de tu viaje."
       }
     },
     "android": {
-      "package": "com.joscar03.dev.apppasajero",
+      "package": "com.koddecs.hakuride",
       "googleServicesFile": "./google-services.json",
       "permissions": [
         "ACCESS_FINE_LOCATION",

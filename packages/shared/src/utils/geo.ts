@@ -32,6 +32,26 @@ export function calcularDistanciaHaversine(
 }
 
 /**
+ * Calcula el rumbo geográfico (bearing) en grados [0, 360) desde un punto a otro
+ * respecto al norte verdadero, útil para orientar suavemente el marcador del taxi en el mapa.
+ */
+export function calcularRumboGrados(
+  desde: Coordenadas,
+  hasta: Coordenadas,
+): number {
+  const lat1 = (desde.latitude * Math.PI) / 180;
+  const lat2 = (hasta.latitude * Math.PI) / 180;
+  const dLon = ((hasta.longitude - desde.longitude) * Math.PI) / 180;
+
+  const y = Math.sin(dLon) * Math.cos(lat2);
+  const x =
+    Math.cos(lat1) * Math.sin(lat2) -
+    Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  const theta = Math.atan2(y, x);
+  return ((theta * 180) / Math.PI + 360) % 360;
+}
+
+/**
  * Extrae las coordenadas actuales de un perfil priorizando los campos numéricos
  * `ubicacion_lat` / `ubicacion_lng` y haciendo fallback al string EWKT `POINT(lng lat)`.
  */

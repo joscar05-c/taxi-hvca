@@ -14,6 +14,8 @@
 //   - saldo_comisiones: number (absent or 0 on client create; owner may only decrease on trip commission)
 //   - lugares_favoritos: list<map> (optional, max 8 items)
 //   - push_token: string | null (optional, max 512 chars)
+//   - push_token_updated_at: string | null (optional, ISO-8601 timestamp string)
+//   - cuenta_eliminada: bool (optional; false/absent on create; one-way true on owner anonymization)
 //   - calificacion_promedio: number (5.0 on create, immutable by owner)
 //   - created_at: string (immutable)
 //
@@ -98,6 +100,34 @@
 //   - metodo_recarga: string | null (optional, 'efectivo' | 'yape' | 'plin'; null for client)
 //   - registrado_por: string | null (optional, max 128 chars)
 //   - created_at: string (required, ISO-8601 timestamp string)
+//
+// Collection: solicitudes_recarga/{recargaId}
+// Fields (strict schema):
+//   - conductor_id: string (required, 1..128 chars, immutable, must match request.auth.uid on driver create)
+//   - conductor_nombre: string (required, 1..120 chars)
+//   - monto: number (required, immutable, 5..5000)
+//   - metodo: string (required, immutable, 'yape' | 'plin')
+//   - numero_operacion: string | null (optional, max 40 chars)
+//   - comprobante_url: string (required, immutable; https:// 12..2048 if origen_comprobante=='storage',
+//       or data:image/(jpeg|jpg|png|webp);base64,... 32..920000 if origen_comprobante=='firestore')
+//   - origen_comprobante: string (required, immutable, 'storage' | 'firestore')
+//   - estado: string (required, 'pendiente' on driver create; 'pendiente' | 'aprobada' | 'rechazada')
+//   - notas_admin: string | null (optional, null on driver create; max 1000 chars for admin)
+//   - revisado_por: string | null (optional, null on driver create; max 128 chars for admin)
+//   - created_at: string (required, immutable, ISO-8601 timestamp string)
+//   - updated_at: string (required, ISO-8601 timestamp string)
+//
+// Collection: solicitudes_eliminacion/{reqId}
+// Read/Update/Delete restricted strictly to admin (never public/non-admin readable).
+// Create modes:
+//   1) Public Google Play web deletion form (unauthenticated allowed):
+//      hasOnly(['correo', 'telefono', 'motivo', 'origen', 'estado', 'created_at'])
+//      origen == 'web_publica', estado == 'pendiente', at least one of correo or telefono non-null valid string,
+//      motivo == null || size() <= 400, ISO created_at.
+//   2) Authenticated mobile app deletion trace:
+//      hasOnly(['uid', 'correo', 'telefono', 'motivo', 'origen', 'estado', 'created_at'])
+//      uid == request.auth.uid, origen == 'app_movil', estado == 'completada', ISO created_at.
+//   3) Admin create/update: full schema with optional notas_admin, procesado_por, updated_at.
 //
 // ===============================================================
 rules_version = '2';
@@ -459,6 +489,221 @@ service cloud.firestore {
         isValidIsoTimestampString(data.created_at);
     }
 
+    function isValidPerfilEditableFields(data) {
+      return data.nombre is string &&
+        data.nombre.size() >= 1 &&
+        data.nombre.size() <= 120 &&
+        isOptionalNullableString(data, 'telefono', 32) &&
+        isOptionalNullableString(data, 'email', 160) &&
+        isOptionalNullableString(data, 'foto_url', 2048) &&
+        (
+          !('estado' in data) ||
+          data.estado in ['disponible', 'en_viaje', 'offline']
+        ) &&
+        (
+          !('esta_conectado' in data) ||
+          data.esta_conectado is bool
+        ) &&
+        isOptionalNullableString(data, 'ubicacion_actual', 128) &&
+        isOptionalNullableLat(data, 'ubicacion_lat') &&
+        isOptionalNullableLng(data, 'ubicacion_lng') &&
+        isOptionalNullableString(data, 'vehiculo', 120) &&
+        isOptionalNullableString(data, 'dni_conductor', 16) &&
+        isOptionalNullableString(data, 'licencia_conductor', 32) &&
+        isOptionalNullableString(data, 'soat_conductor', 64) &&
+        (
+          !('lugares_favoritos' in data) ||
+          data.lugares_favoritos == null ||
+          (
+            data.lugares_favoritos is list &&
+            data.lugares_favoritos.size() <= 8
+          )
+        ) &&
+        isOptionalNullableString(data, 'push_token', 512) &&
+        (
+          !('push_token_updated_at' in data) ||
+          data.push_token_updated_at == null ||
+          isValidIsoTimestampString(data.push_token_updated_at)
+        ) &&
+        (
+          !('cuenta_eliminada' in data) ||
+          data.cuenta_eliminada is bool
+        ) &&
+        (
+          !('updated_at' in data) ||
+          data.updated_at == null ||
+          isValidIsoTimestampString(data.updated_at)
+        );
+    }
+
+    function isValidSolicitudRecarga(data) {
+      return data.keys().hasOnly([
+          'conductor_id',
+          'conductor_nombre',
+          'monto',
+          'metodo',
+          'numero_operacion',
+          'comprobante_url',
+          'origen_comprobante',
+          'estado',
+          'notas_admin',
+          'revisado_por',
+          'created_at',
+          'updated_at'
+        ]) &&
+        data.keys().hasAll([
+          'conductor_id',
+          'conductor_nombre',
+          'monto',
+          'metodo',
+          'comprobante_url',
+          'origen_comprobante',
+          'estado',
+          'created_at',
+          'updated_at'
+        ]) &&
+        data.conductor_id is string &&
+        data.conductor_id.size() >= 1 &&
+        data.conductor_id.size() <= 128 &&
+        data.conductor_nombre is string &&
+        data.conductor_nombre.size() >= 1 &&
+        data.conductor_nombre.size() <= 120 &&
+        data.monto is number &&
+        data.monto >= 5 &&
+        data.monto <= 5000 &&
+        data.metodo in ['yape', 'plin'] &&
+        isOptionalNullableString(data, 'numero_operacion', 40) &&
+        data.comprobante_url is string &&
+        (
+          (
+            data.origen_comprobante == 'storage' &&
+            data.comprobante_url.size() >= 12 &&
+            data.comprobante_url.size() <= 2048 &&
+            data.comprobante_url.matches('^https://.*')
+          ) ||
+          (
+            data.origen_comprobante == 'firestore' &&
+            data.comprobante_url.size() >= 32 &&
+            data.comprobante_url.size() <= 920000 &&
+            data.comprobante_url[0:32].matches('^data:image/(jpeg|jpg|png|webp);base64,.*')
+          )
+        ) &&
+        data.estado in ['pendiente', 'aprobada', 'rechazada'] &&
+        isOptionalNullableString(data, 'notas_admin', 1000) &&
+        isOptionalNullableString(data, 'revisado_por', 128) &&
+        isValidIsoTimestampString(data.created_at) &&
+        isValidIsoTimestampString(data.updated_at);
+    }
+
+    function isValidSolicitudEliminacionWebPublica(data) {
+      return data.keys().hasOnly([
+          'correo',
+          'telefono',
+          'motivo',
+          'origen',
+          'estado',
+          'created_at'
+        ]) &&
+        data.keys().hasAll([
+          'correo',
+          'telefono',
+          'motivo',
+          'origen',
+          'estado',
+          'created_at'
+        ]) &&
+        data.origen == 'web_publica' &&
+        data.estado == 'pendiente' &&
+        (
+          data.correo == null ||
+          (
+            data.correo is string &&
+            data.correo.size() >= 5 &&
+            data.correo.size() <= 160 &&
+            data.correo.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+          )
+        ) &&
+        (
+          data.telefono == null ||
+          (
+            data.telefono is string &&
+            data.telefono.size() >= 4 &&
+            data.telefono.size() <= 32
+          )
+        ) &&
+        (
+          (data.correo is string && data.correo.size() >= 5) ||
+          (data.telefono is string && data.telefono.size() >= 9)
+        ) &&
+        (
+          data.motivo == null ||
+          (data.motivo is string && data.motivo.size() <= 400)
+        ) &&
+        isValidIsoTimestampString(data.created_at);
+    }
+
+    function isValidSolicitudEliminacionAppMovil(data) {
+      return data.keys().hasOnly([
+          'uid',
+          'correo',
+          'telefono',
+          'motivo',
+          'origen',
+          'estado',
+          'created_at'
+        ]) &&
+        data.keys().hasAll([
+          'uid',
+          'origen',
+          'estado',
+          'created_at'
+        ]) &&
+        data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid == request.auth.uid &&
+        data.origen == 'app_movil' &&
+        data.estado == 'completada' &&
+        isOptionalNullableString(data, 'correo', 160) &&
+        isOptionalNullableString(data, 'telefono', 32) &&
+        isOptionalNullableString(data, 'motivo', 400) &&
+        isValidIsoTimestampString(data.created_at);
+    }
+
+    function isValidSolicitudEliminacionAdmin(data) {
+      return data.keys().hasOnly([
+          'uid',
+          'correo',
+          'telefono',
+          'motivo',
+          'origen',
+          'estado',
+          'notas_admin',
+          'procesado_por',
+          'created_at',
+          'updated_at'
+        ]) &&
+        data.keys().hasAll([
+          'origen',
+          'estado',
+          'created_at'
+        ]) &&
+        isOptionalNullableString(data, 'uid', 128) &&
+        isOptionalNullableString(data, 'correo', 160) &&
+        isOptionalNullableString(data, 'telefono', 32) &&
+        isOptionalNullableString(data, 'motivo', 400) &&
+        data.origen in ['web_publica', 'app_movil'] &&
+        data.estado in ['pendiente', 'en_proceso', 'completada', 'rechazada'] &&
+        isOptionalNullableString(data, 'notas_admin', 1000) &&
+        isOptionalNullableString(data, 'procesado_por', 128) &&
+        isValidIsoTimestampString(data.created_at) &&
+        (
+          !('updated_at' in data) ||
+          data.updated_at == null ||
+          isValidIsoTimestampString(data.updated_at)
+        );
+    }
+
     // 1. Perfiles de usuario (pasajeros, conductores y administradores)
     match /perfiles/{userId} {
       // Evitar raspado masivo (PII): solo administradores pueden listar todos los perfiles.
@@ -470,6 +715,33 @@ service cloud.firestore {
       // nunca como 'admin', ni auto-aprobarse KYC, ni inflar saldo, ni auto-verificarse el teléfono sin respaldo de Firebase Auth.
       allow create: if isAdmin() || (
         isOwner(userId) &&
+        request.resource.data.keys().hasOnly([
+          'id',
+          'rol',
+          'roles',
+          'nombre',
+          'telefono',
+          'telefono_verificado',
+          'email',
+          'foto_url',
+          'calificacion_promedio',
+          'total_calificaciones',
+          'estado',
+          'esta_conectado',
+          'ubicacion_actual',
+          'ubicacion_lat',
+          'ubicacion_lng',
+          'vehiculo',
+          'estado_documentos',
+          'saldo_comisiones',
+          'lugares_favoritos',
+          'push_token',
+          'push_token_updated_at',
+          'cuenta_eliminada',
+          'created_at',
+          'updated_at'
+        ]) &&
+        isValidPerfilEditableFields(request.resource.data) &&
         request.resource.data.id == userId &&
         request.resource.data.rol in ['pasajero', 'conductor'] &&
         (
@@ -477,6 +749,10 @@ service cloud.firestore {
           isValidClientRolesList(request.resource.data.roles)
         ) &&
         request.resource.data.calificacion_promedio == 5.0 &&
+        (
+          !('total_calificaciones' in request.resource.data) ||
+          request.resource.data.total_calificaciones == 1
+        ) &&
         (
           !('saldo_comisiones' in request.resource.data) ||
           request.resource.data.saldo_comisiones == 0
@@ -486,16 +762,46 @@ service cloud.firestore {
           request.resource.data.estado_documentos == 'pendiente'
         ) &&
         (
-          request.resource.data.telefono_verificado == false ||
+          !('cuenta_eliminada' in request.resource.data) ||
+          request.resource.data.cuenta_eliminada == false
+        ) &&
+        isValidIsoTimestampString(request.resource.data.created_at) &&
+        (
+          request.resource.data.get('telefono_verificado', false) == false ||
           hasVerifiedPhone(request.resource.data.telefono)
         )
       );
 
       // Actualización: impide escalada de privilegios (cambio de rol/id/calificación propia/aprobación KYC/inflar saldo),
-      // soporta Cuenta Única Multi-Rol (`roles` en ['pasajero', 'conductor']) y permite actualizar
-      // la calificación promedio al evaluar un viaje o descontar comisión al completar un viaje.
+      // soporta Cuenta Única Multi-Rol (`roles` en ['pasajero', 'conductor']), anonimización voluntaria (`cuenta_eliminada: true`),
+      // y permite actualizar la calificación promedio al evaluar un viaje o descontar comisión al completar un viaje.
       allow update: if isAdmin() || (
         isOwner(userId) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'nombre',
+          'telefono',
+          'telefono_verificado',
+          'email',
+          'foto_url',
+          'estado',
+          'esta_conectado',
+          'ubicacion_actual',
+          'ubicacion_lat',
+          'ubicacion_lng',
+          'vehiculo',
+          'dni_conductor',
+          'licencia_conductor',
+          'soat_conductor',
+          'estado_documentos',
+          'roles',
+          'saldo_comisiones',
+          'lugares_favoritos',
+          'push_token',
+          'push_token_updated_at',
+          'cuenta_eliminada',
+          'updated_at'
+        ]) &&
+        isValidPerfilEditableFields(request.resource.data) &&
         request.resource.data.id == resource.data.id &&
         request.resource.data.rol == resource.data.rol &&
         request.resource.data.rol in ['pasajero', 'conductor'] &&
@@ -530,23 +836,13 @@ service cloud.firestore {
           )
         ) &&
         (
-          !('lugares_favoritos' in request.resource.data) ||
-          request.resource.data.lugares_favoritos == null ||
-          (
-            request.resource.data.lugares_favoritos is list &&
-            request.resource.data.lugares_favoritos.size() <= 8
-          )
-        ) &&
-        isOptionalNullableString(request.resource.data, 'push_token', 512) &&
-        (
-          !('push_token_updated_at' in request.resource.data) ||
-          request.resource.data.push_token_updated_at == null ||
-          isValidIsoTimestampString(request.resource.data.push_token_updated_at)
+          resource.data.get('cuenta_eliminada', false) != true ||
+          request.resource.data.get('cuenta_eliminada', false) == true
         ) &&
         (
-          request.resource.data.telefono_verificado == false ||
+          request.resource.data.get('telefono_verificado', false) == false ||
           (
-            resource.data.telefono_verificado == true &&
+            resource.data.get('telefono_verificado', false) == true &&
             request.resource.data.telefono == resource.data.telefono
           ) ||
           hasVerifiedPhone(request.resource.data.telefono)
@@ -1033,6 +1329,69 @@ service cloud.firestore {
         isValidMovimientoBilletera(request.resource.data) &&
         request.resource.data.conductor_id == resource.data.conductor_id &&
         request.resource.data.created_at == resource.data.created_at;
+
+      allow delete: if isAdmin();
+    }
+
+    // 12. Solicitudes de recarga de billetera Yape/Plin con comprobante
+    match /solicitudes_recarga/{recargaId} {
+      allow read: if isAdmin() || (
+        isAuthenticated() &&
+        resource.data.conductor_id == request.auth.uid
+      );
+
+      allow create: if (
+        isAdmin() &&
+        isValidSolicitudRecarga(request.resource.data)
+      ) || (
+        isAuthenticated() &&
+        hasRole('conductor') &&
+        isValidSolicitudRecarga(request.resource.data) &&
+        request.resource.data.conductor_id == request.auth.uid &&
+        request.resource.data.estado == 'pendiente' &&
+        request.resource.data.get('notas_admin', null) == null &&
+        request.resource.data.get('revisado_por', null) == null
+      );
+
+      allow update: if isAdmin() &&
+        isValidSolicitudRecarga(request.resource.data) &&
+        request.resource.data.conductor_id == resource.data.conductor_id &&
+        request.resource.data.monto == resource.data.monto &&
+        request.resource.data.metodo == resource.data.metodo &&
+        request.resource.data.comprobante_url == resource.data.comprobante_url &&
+        request.resource.data.origen_comprobante == resource.data.origen_comprobante &&
+        request.resource.data.created_at == resource.data.created_at &&
+        (
+          request.resource.data.estado == resource.data.estado ||
+          (
+            resource.data.estado == 'pendiente' &&
+            request.resource.data.estado in ['aprobada', 'rechazada']
+          )
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // 13. Solicitudes de eliminación de cuenta y datos (cumplimiento Google Play Store)
+    match /solicitudes_eliminacion/{reqId} {
+      // Nunca exponer lecturas ni listados públicos o de terceros (contiene correo/teléfono).
+      allow read: if isAdmin();
+
+      // Permite envío desde el formulario web público (sin sesión) o constancia desde la app móvil autenticada.
+      allow create: if (
+        isAdmin() &&
+        isValidSolicitudEliminacionAdmin(request.resource.data)
+      ) || isValidSolicitudEliminacionWebPublica(request.resource.data)
+        || (
+          isAuthenticated() &&
+          isValidSolicitudEliminacionAppMovil(request.resource.data)
+        );
+
+      allow update: if isAdmin() &&
+        isValidSolicitudEliminacionAdmin(request.resource.data) &&
+        request.resource.data.origen == resource.data.origen &&
+        request.resource.data.created_at == resource.data.created_at &&
+        request.resource.data.get('uid', null) == resource.data.get('uid', null);
 
       allow delete: if isAdmin();
     }

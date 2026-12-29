@@ -108,6 +108,94 @@
           ]
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:44228988408:android:e13e94382827d58ef5da0d",
+        "android_client_info": {
+          "package_name": "com.koddecs.hakuride"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "44228988408-5oqog6sbasvg5ou4qdb0grgqc9lhtt1g.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.koddecs.hakuride",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "44228988408-eiba0m3fmf0pnl20vrs7jlgednte8nb7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBFpfwlzAl48viuBWzhc4pm82Hy_3srShc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "44228988408-eiba0m3fmf0pnl20vrs7jlgednte8nb7.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "44228988408-3oln8a6cntphg0unjlaahi0e9biektm5.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.joscar03.dev.apppasajero"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:44228988408:android:216d9cf913bab438f5da0d",
+        "android_client_info": {
+          "package_name": "com.koddecs.hakuride.driver"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "44228988408-laindn76ep9uvv8dtf9nndidoap43ns1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.koddecs.hakuride.driver",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "44228988408-eiba0m3fmf0pnl20vrs7jlgednte8nb7.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBFpfwlzAl48viuBWzhc4pm82Hy_3srShc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "44228988408-eiba0m3fmf0pnl20vrs7jlgednte8nb7.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "44228988408-3oln8a6cntphg0unjlaahi0e9biektm5.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.joscar03.dev.apppasajero"
+              }
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"

@@ -31,6 +31,7 @@ import {
   TemporizadorEspera,
   authRepository,
   calcularDistanciaHaversine,
+  calcularRumboGrados,
   calcularTarifa,
   colores,
   dispararHaptic,
@@ -69,7 +70,7 @@ const GOOGLE_MAPS_API_KEY =
   process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY ||
   process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ||
   '';
-const ANDROID_PACKAGE = 'com.joscar03.dev.apppasajero';
+const ANDROID_PACKAGE = 'com.koddecs.hakuride';
 const ANDROID_CERT = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_SHA1 || undefined;
 
 const PASOS_VIAJE = [
@@ -582,10 +583,13 @@ export default function PantallaMapa() {
         const previo = ultimoEstadoViajeRef.current;
         ultimoEstadoViajeRef.current = solicitudActualizada.estado;
         if (previo && previo !== solicitudActualizada.estado) {
-          if (
-            solicitudActualizada.estado === 'en_punto_recojo' ||
-            solicitudActualizada.estado === 'en_camino_origen'
-          ) {
+          if (solicitudActualizada.estado === 'en_camino_origen') {
+            void notificarEventoViaje({
+              titulo: 'Tu conductor está en camino',
+              cuerpo: 'Sigue su recorrido en tiempo real desde el mapa.',
+              haptic: 'medio',
+            });
+          } else if (solicitudActualizada.estado === 'en_punto_recojo') {
             void notificarEventoViaje({
               titulo: '¡Tu conductor llegó al punto de recojo!',
               cuerpo: 'Sal a abordar tu taxi Haku Ride.',
@@ -635,6 +639,53 @@ export default function PantallaMapa() {
     () => extraerCoordenadasPerfil(perfilConductor),
     [perfilConductor],
   );
+
+  // Rumbo direccional suave del taxi en movimiento + sincronización del enlace público en vivo
+  const prevCoordsConductorRef = useRef<Coordenadas | null>(null);
+  const ultimoSyncSeguimientoRef = useRef<number>(0);
+  const [rumboConductor, setRumboConductor] = useState<number>(0);
+
+  useEffect(() => {
+    if (!coordsConductor) {
+      prevCoordsConductorRef.current = null;
+      return;
+    }
+    const prev = prevCoordsConductorRef.current;
+    if (prev) {
+      const movKm = calcularDistanciaHaversine(
+        prev.latitude,
+        prev.longitude,
+        coordsConductor.latitude,
+        coordsConductor.longitude,
+      );
+      if (movKm >= 0.003) {
+        setRumboConductor(calcularRumboGrados(prev, coordsConductor));
+        prevCoordsConductorRef.current = coordsConductor;
+      }
+    } else {
+      prevCoordsConductorRef.current = coordsConductor;
+    }
+
+    const tokenActivo = tokenSeguimientoRef.current;
+    const ahoraMs = Date.now();
+    if (
+      tokenActivo &&
+      viajeAceptado &&
+      ahoraMs - ultimoSyncSeguimientoRef.current >= 6000
+    ) {
+      ultimoSyncSeguimientoRef.current = ahoraMs;
+      void seguridadRepository
+        .crearOActualizarSeguimiento({
+          tokenExistente: tokenActivo,
+          viaje: viajeAceptado,
+          pasajeroNombre: perfil?.nombre ?? 'Pasajero Haku Ride',
+          conductorNombre: perfilConductor?.nombre ?? 'Conductor asignado',
+          conductorVehiculo: perfilConductor?.vehiculo,
+          conductorCoords: coordsConductor,
+        })
+        .catch(() => undefined);
+    }
+  }, [coordsConductor, viajeAceptado, perfil?.nombre, perfilConductor?.nombre, perfilConductor?.vehiculo]);
 
   function fijarOrigen() {
     if (!centroMapa) return;
@@ -1345,8 +1396,17 @@ export default function PantallaMapa() {
               coordinate={coordsConductor}
               title={perfilConductor?.nombre ?? 'Tu conductor'}
               description={perfilConductor?.vehiculo ?? 'Ubicación en tiempo real'}
-              pinColor={colores.acento}
-            />
+              rotation={rumboConductor}
+              flat
+              anchor={{ x: 0.5, y: 0.5 }}
+            >
+              <View style={styles.marcadorTaxiWrap}>
+                <View style={styles.marcadorTaxiFlecha} />
+                <View style={styles.marcadorTaxiCirculo}>
+                  <Icono nombre="taxi" size={16} color={colores.acento} />
+                </View>
+              </View>
+            </Marker>
           ) : null}
 
           {enViaje &&
@@ -3168,5 +3228,30 @@ const styles = StyleSheet.create({
   },
   botonNuevaSolicitud: {
     marginTop: 6,
+  },
+  marcadorTaxiWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  marcadorTaxiFlecha: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 6,
+    borderRightWidth: 6,
+    borderBottomWidth: 9,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderBottomColor: colores.acento,
+    marginBottom: -2,
+  },
+  marcadorTaxiCirculo: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colores.primario,
+    borderWidth: 2,
+    borderColor: colores.acento,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

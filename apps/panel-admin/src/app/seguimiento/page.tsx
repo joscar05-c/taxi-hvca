@@ -74,7 +74,7 @@ function ContenidoSeguimiento() {
               </p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#6D28D9]/30 border border-[#FACC15]/35 px-2.5 py-1 text-[11px] font-bold text-[#FACC15]">
             <Radio className="h-3 w-3 animate-pulse" />
             EN VIVO
           </span>
@@ -126,15 +126,21 @@ function ContenidoSeguimiento() {
               </div>
 
               <div className="border-t border-violet-500/15 pt-3 space-y-2 text-xs text-gray-200">
-                <p>
-                  🟢 <strong>Origen:</strong>{' '}
-                  {datos.origen_direccion ||
-                    `${datos.origen_lat.toFixed(4)}, ${datos.origen_lng.toFixed(4)}`}
+                <p className="flex items-start gap-2">
+                  <span className="mt-1 h-2.5 w-2.5 rounded-full bg-[#FACC15] shrink-0" />
+                  <span>
+                    <strong>Origen:</strong>{' '}
+                    {datos.origen_direccion ||
+                      `${datos.origen_lat.toFixed(4)}, ${datos.origen_lng.toFixed(4)}`}
+                  </span>
                 </p>
-                <p>
-                  🔴 <strong>Destino:</strong>{' '}
-                  {datos.destino_direccion ||
-                    `${datos.destino_lat.toFixed(4)}, ${datos.destino_lng.toFixed(4)}`}
+                <p className="flex items-start gap-2">
+                  <span className="mt-1 h-2.5 w-2.5 rounded-full bg-[#A78BFA] shrink-0" />
+                  <span>
+                    <strong>Destino:</strong>{' '}
+                    {datos.destino_direccion ||
+                      `${datos.destino_lat.toFixed(4)}, ${datos.destino_lng.toFixed(4)}`}
+                  </span>
                 </p>
               </div>
             </div>
@@ -160,7 +166,7 @@ function ContenidoSeguimiento() {
                   rel="noreferrer"
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 px-4 py-3 text-xs font-bold text-white transition-colors"
                 >
-                  <MapPin className="h-4 w-4 text-emerald-400" />
+                  <MapPin className="h-4 w-4 text-[#FACC15]" />
                   Ver ruta completa
                   <ExternalLink className="h-3.5 w-3.5" />
                 </a>
@@ -169,7 +175,7 @@ function ContenidoSeguimiento() {
 
             <div className="flex items-center justify-between text-[11px] text-violet-200/60 pt-2 border-t border-violet-500/15">
               <span className="inline-flex items-center gap-1">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                <ShieldCheck className="h-3.5 w-3.5 text-[#FACC15]" />
                 Enlace protegido Haku Ride
               </span>
               <span>

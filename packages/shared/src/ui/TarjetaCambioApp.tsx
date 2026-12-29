@@ -15,7 +15,7 @@ export interface TarjetaCambioAppProps {
 const CONFIG_DESTINO = {
   conductor: {
     scheme: 'app-conductor://',
-    packageAndroid: 'com.joscar03.dev.appconductor',
+    packageAndroid: 'com.koddecs.hakuride.driver',
     nombreApp: 'Haku Ride Conductor',
     badge: 'MODO CONDUCTOR',
     titulo: '¿Manejas taxi en Huancavelica?',
@@ -26,7 +26,7 @@ const CONFIG_DESTINO = {
   },
   pasajero: {
     scheme: 'app-pasajero://',
-    packageAndroid: 'com.joscar03.dev.apppasajero',
+    packageAndroid: 'com.koddecs.hakuride',
     nombreApp: 'Haku Ride',
     badge: 'MODO PASAJERO',
     titulo: '¿Necesitas pedir un taxi?',

@@ -11,6 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
   Icono,
+  SeccionLegalYCuenta,
   SeccionVerificacionTelefono,
   TarjetaCambioApp,
   authRepository,
@@ -147,6 +148,9 @@ export default function PantallaPerfilPasajero() {
             destino="conductor"
             urlTienda={process.env.EXPO_PUBLIC_CONDUCTOR_STORE_URL}
           />
+
+          {/* Cumplimiento legal y eliminación de cuenta (Google Play) */}
+          <SeccionLegalYCuenta rol="pasajero" />
 
           {/* Botón de Cierre de Sesión */}
           <Button

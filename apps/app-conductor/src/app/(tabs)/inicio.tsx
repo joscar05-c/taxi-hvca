@@ -64,7 +64,7 @@ const GOOGLE_MAPS_API_KEY =
   process.env.EXPO_PUBLIC_GOOGLE_PLACES_API_KEY ||
   process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ||
   '';
-const ANDROID_PACKAGE = 'com.joscar03.dev.appconductor';
+const ANDROID_PACKAGE = 'com.koddecs.hakuride.driver';
 const ANDROID_CERT = process.env.EXPO_PUBLIC_GOOGLE_ANDROID_SHA1 || undefined;
 
 const PASOS_CONDUCTOR = [

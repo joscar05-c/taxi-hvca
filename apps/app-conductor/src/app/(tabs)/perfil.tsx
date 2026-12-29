@@ -17,6 +17,7 @@ import {
   DOCUMENTOS_KYC_ITEMS,
   Icono,
   Input,
+  SeccionLegalYCuenta,
   SeccionVerificacionTelefono,
   TarjetaCambioApp,
   authRepository,
@@ -538,6 +539,9 @@ export default function PantallaPerfilConductor() {
             destino="pasajero"
             urlTienda={process.env.EXPO_PUBLIC_PASAJERO_STORE_URL}
           />
+
+          {/* Cumplimiento legal y eliminación de cuenta (Google Play) */}
+          <SeccionLegalYCuenta rol="conductor" />
 
           {/* Cerrar Sesión */}
           <Button

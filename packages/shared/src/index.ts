@@ -36,6 +36,7 @@ export type {
 export {
   avanzarHaciaDestino,
   calcularDistanciaHaversine,
+  calcularRumboGrados,
   estaFueraDeHuancavelica,
   extraerCoordenadasPerfil,
   formatearReferenciaHuancavelica,
@@ -117,6 +118,8 @@ export type {
 } from './ui/OnboardingCarousel';
 export { RutaVisual } from './ui/RutaVisual';
 export type { RutaVisualProps } from './ui/RutaVisual';
+export { SeccionLegalYCuenta } from './ui/SeccionLegalYCuenta';
+export type { SeccionLegalYCuentaProps } from './ui/SeccionLegalYCuenta';
 export { SeccionVerificacionTelefono } from './ui/SeccionVerificacionTelefono';
 export type { SeccionVerificacionTelefonoProps } from './ui/SeccionVerificacionTelefono';
 export { TarjetaCambioApp } from './ui/TarjetaCambioApp';

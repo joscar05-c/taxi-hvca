@@ -17,10 +17,10 @@ export function StatCard({
   change,
   trend = 'neutral',
   subtext,
-  accentColor = 'from-emerald-500/20 to-transparent',
+  accentColor = 'from-[#6D28D9]/30 to-transparent',
 }: StatCardProps) {
   return (
-    <div className="relative overflow-hidden rounded-2xl glass-panel p-6 transition-all duration-300 hover:border-emerald-500/30 hover:shadow-lg hover:shadow-emerald-500/5">
+    <div className="relative overflow-hidden rounded-2xl glass-panel p-6 transition-all duration-300 hover:border-[#FACC15]/35 hover:shadow-lg hover:shadow-[#6D28D9]/15">
       {/* Background radial highlight */}
       <div
         className={`absolute -right-6 -top-6 h-28 w-28 rounded-full bg-gradient-to-br ${accentColor} blur-2xl`}
@@ -32,7 +32,7 @@ export function StatCard({
           <p className="text-3xl font-bold tracking-tight text-white">{value}</p>
         </div>
 
-        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gray-800/80 text-emerald-400 border border-gray-700/60 shadow-inner">
+        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#6D28D9]/25 text-[#FACC15] border border-[#6D28D9]/45 shadow-inner">
           {icon}
         </div>
       </div>

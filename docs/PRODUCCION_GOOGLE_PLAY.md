@@ -1,6 +1,6 @@
 # Guía de Producción y Publicación en Google Play — Haku Ride
 
-Esta guía resume los pasos finales de infraestructura para publicar **Haku Ride** (`com.joscar03.dev.apppasajero`) y **Haku Ride Conductor** (`com.joscar03.dev.appconductor`) en Google Play Store.
+Esta guía resume los pasos finales de infraestructura para publicar **Haku Ride** (`com.koddecs.hakuride`) y **Haku Ride Conductor** (`com.koddecs.hakuride.driver`) en Google Play Store.
 
 ---
 
@@ -25,7 +25,7 @@ Para que **Google Sign-In**, **Firebase Phone Auth (verificación SMS silenciosa
 1. Obtén las huellas de **upload keystore** con `npx eas credentials --platform android`.
 2. Después de subir el primer `.aab` a prueba interna en **Google Play Console**, copia las huellas de **Firma de apps de Google Play** (*Configuración → Integridad de la app*).
 3. Registra **ambos juegos de huellas** (`SHA-1` y `SHA-256`) en:
-   - **Firebase Console** → *Configuración del proyecto* → apps `com.joscar03.dev.apppasajero` y `com.joscar03.dev.appconductor` (y descarga el `google-services.json` actualizado).
+   - **Firebase Console** → *Configuración del proyecto* → apps `com.koddecs.hakuride` y `com.koddecs.hakuride.driver` (y descarga el `google-services.json` actualizado).
    - **Google Cloud Console** → *APIs y servicios → Credenciales* → clave de Android Maps / Places.
 
 ## 3. Habilitar Firebase Storage y Cloud Functions v2 (Plan Blaze)

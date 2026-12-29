@@ -1,5 +1,6 @@
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
   signInWithEmailAndPassword,
   signOut,
   GoogleAuthProvider,
@@ -10,12 +11,17 @@ import {
   type User,
 } from 'firebase/auth';
 import {
+  addDoc,
+  collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
+  query,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 
 import {
@@ -809,5 +815,109 @@ export const authRepository = {
       updated_at: new Date().toISOString(),
     });
     return limpios;
+  },
+
+  /**
+   * Elimina los datos personales del usuario (cumplimiento obligatorio Google Play Store),
+   * libera índices de unicidad (teléfono y DNI), borra fotos KYC y elimina las credenciales de Firebase Auth.
+   */
+  async eliminarMiCuenta(): Promise<{ authEliminada: boolean }> {
+    const user = auth.currentUser;
+    if (!user) throw new Error('Sesión no iniciada.');
+
+    const uid = user.uid;
+    const estadosActivos = new Set([
+      'buscando',
+      'aceptado',
+      'en_camino_origen',
+      'en_punto_recojo',
+      'en_curso',
+    ]);
+
+    const [snapPasajero, snapConductor] = await Promise.all([
+      getDocs(query(collection(db, 'solicitudes_viaje'), where('pasajero_id', '==', uid))),
+      getDocs(query(collection(db, 'solicitudes_viaje'), where('conductor_id', '==', uid))),
+    ]);
+
+    const tieneViajeActivo = [...snapPasajero.docs, ...snapConductor.docs].some((d) =>
+      estadosActivos.has(String(d.data().estado ?? '')),
+    );
+    if (tieneViajeActivo) {
+      throw new Error(
+        'Tienes un viaje activo en este momento. Finalízalo o cancélalo antes de eliminar tu cuenta.',
+      );
+    }
+
+    const perfilActual = await this.obtenerPerfil(uid);
+    const ahora = new Date().toISOString();
+
+    // 1) Liberar índices de unicidad de teléfono y DNI (mejor esfuerzo)
+    const telE164 = extraerTelefonoE164Seguro(perfilActual?.telefono);
+    if (telE164) {
+      await deleteDoc(doc(db, COLECCION_TELEFONOS, telE164)).catch(() => undefined);
+    }
+    const dniLimpio = perfilActual?.dni_conductor?.replace(/\D/g, '') ?? '';
+    if (dniLimpio.length === 8) {
+      await deleteDoc(doc(db, COLECCION_DNIS, dniLimpio)).catch(() => undefined);
+    }
+
+    // 2) Eliminar subcolección de fotos KYC
+    try {
+      const kycSnap = await getDocs(
+        collection(db, COLECCION_PERFILES, uid, 'documentos_kyc'),
+      );
+      await Promise.all(kycSnap.docs.map((d) => deleteDoc(d.ref).catch(() => undefined)));
+    } catch {
+      // Continuar limpieza
+    }
+
+    // 3) Anonimizar perfil para preservar integridad referencial de viajes completados sin PII
+    await updateDoc(doc(db, COLECCION_PERFILES, uid), {
+      nombre: 'Cuenta eliminada',
+      telefono: '',
+      telefono_verificado: false,
+      email: null,
+      foto_url: null,
+      esta_conectado: false,
+      estado: 'offline',
+      ubicacion_actual: null,
+      ubicacion_lat: null,
+      ubicacion_lng: null,
+      vehiculo: null,
+      dni_conductor: null,
+      licencia_conductor: null,
+      soat_conductor: null,
+      lugares_favoritos: [],
+      push_token: null,
+      push_token_updated_at: null,
+      cuenta_eliminada: true,
+      updated_at: ahora,
+    });
+
+    // 4) Registrar constancia de solicitud en solicitudes_eliminacion
+    await addDoc(collection(db, 'solicitudes_eliminacion'), {
+      uid,
+      correo: null,
+      telefono: null,
+      motivo: 'Eliminación voluntaria desde la app móvil',
+      origen: 'app_movil',
+      estado: 'completada',
+      created_at: ahora,
+    }).catch(() => undefined);
+
+    // 5) Eliminar credenciales en Firebase Auth
+    let authEliminada = false;
+    try {
+      await deleteUser(user);
+      authEliminada = true;
+    } catch (err) {
+      const code = extraerCodigoErrorFirebase(err);
+      if (code !== 'auth/requires-recent-login') {
+        console.warn('[authRepository] No se pudo eliminar Auth user:', err);
+      }
+      await signOut(auth).catch(() => undefined);
+    }
+
+    return { authEliminada };
   },
 };

@@ -1,18 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { Redirect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   BadgeMetodoPago,
+  Button,
   Icono,
+  Input,
   RutaVisual,
   billeteraRepository,
   colores,
@@ -24,6 +31,7 @@ import {
   viajesRepository,
   type MovimientoBilletera,
   type SolicitudEstado,
+  type SolicitudRecarga,
   type SolicitudViaje,
 } from '@hvca/shared';
 
@@ -51,7 +59,17 @@ export default function PantallaHistorialConductor() {
   const toast = useToast();
   const [viajes, setViajes] = useState<SolicitudViaje[]>([]);
   const [movimientos, setMovimientos] = useState<MovimientoBilletera[]>([]);
+  const [recargas, setRecargas] = useState<SolicitudRecarga[]>([]);
   const [mostrarMovimientos, setMostrarMovimientos] = useState(false);
+  const [modalRecargaAbierto, setModalRecargaAbierto] = useState(false);
+  const [metodoRecarga, setMetodoRecarga] = useState<'yape' | 'plin'>('yape');
+  const [montoRecarga, setMontoRecarga] = useState('20');
+  const [numeroOperacion, setNumeroOperacion] = useState('');
+  const [comprobante, setComprobante] = useState<{
+    uri: string;
+    base64?: string | null;
+  } | null>(null);
+  const [enviandoRecarga, setEnviandoRecarga] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [calificandoId, setCalificandoId] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<FiltroHistorial>('todos');
@@ -76,14 +94,20 @@ export default function PantallaHistorialConductor() {
       userId,
       setMovimientos,
     );
+    const unsubRecargas = billeteraRepository.suscribirRecargasConductor(
+      userId,
+      setRecargas,
+    );
     return () => {
       unsubViajes();
       unsubMovs();
+      unsubRecargas();
     };
   }, [userId]);
 
   const saldoComisiones =
     typeof perfil?.saldo_comisiones === 'number' ? perfil.saldo_comisiones : 0;
+  const recargasPendientes = recargas.filter((r) => r.estado === 'pendiente').length;
 
   const resumen = useMemo(() => {
     const completados = viajes.filter((v) => v.estado === 'completado');
@@ -107,6 +131,86 @@ export default function PantallaHistorialConductor() {
 
   if (!session) {
     return <Redirect href="/login" />;
+  }
+
+  async function elegirComprobante(origen: 'galeria' | 'camara') {
+    try {
+      const permiso =
+        origen === 'camara'
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permiso.granted) {
+        toast.advertencia(
+          'Permiso requerido',
+          'Autoriza acceso a tus fotos o cámara para adjuntar el comprobante Yape/Plin.',
+        );
+        return;
+      }
+
+      const opciones: ImagePicker.ImagePickerOptions = {
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.4,
+        base64: true,
+      };
+      const res =
+        origen === 'camara'
+          ? await ImagePicker.launchCameraAsync(opciones)
+          : await ImagePicker.launchImageLibraryAsync(opciones);
+
+      if (res.canceled || !res.assets?.[0]?.uri) return;
+      setComprobante({
+        uri: res.assets[0].uri,
+        base64: res.assets[0].base64,
+      });
+    } catch {
+      toast.error('Error de imagen', 'No se pudo cargar la captura del comprobante.');
+    }
+  }
+
+  async function enviarSolicitudRecarga() {
+    if (!userId) return;
+    const montoNum = Number(montoRecarga.replace(',', '.'));
+    if (!Number.isFinite(montoNum) || montoNum < 5) {
+      toast.advertencia('Monto inválido', 'El monto mínimo de recarga es S/ 5.00.');
+      return;
+    }
+    if (!comprobante) {
+      toast.advertencia(
+        'Falta comprobante',
+        'Adjunta la captura de tu transferencia Yape o Plin.',
+      );
+      return;
+    }
+
+    setEnviandoRecarga(true);
+    try {
+      await billeteraRepository.crearSolicitudRecarga({
+        conductorId: userId,
+        conductorNombre: perfil?.nombre || session?.user.email || 'Conductor',
+        monto: montoNum,
+        metodo: metodoRecarga,
+        numeroOperacion,
+        uri: comprobante.uri,
+        base64: comprobante.base64,
+      });
+      setModalRecargaAbierto(false);
+      setComprobante(null);
+      setNumeroOperacion('');
+      setMontoRecarga('20');
+      toast.exito(
+        'Recarga enviada',
+        'Tu comprobante fue enviado al equipo de Haku Ride para acreditación.',
+      );
+    } catch (e) {
+      toast.error(
+        'No se pudo enviar',
+        e instanceof Error ? e.message : 'Intenta nuevamente.',
+      );
+    } finally {
+      setEnviandoRecarga(false);
+    }
   }
 
   async function calificarPasajeroDesdeHistorial(
@@ -190,13 +294,62 @@ export default function PantallaHistorialConductor() {
           </View>
           <Text style={styles.subtituloBilletera}>
             {saldoComisiones < 0
-              ? `Saldo por liquidar · Recarga vía Yape/Plin con Haku Ride Admin (${movimientos.length} mov.)`
+              ? `Saldo por liquidar · Recarga vía Yape/Plin (${movimientos.length} mov.)`
               : `Saldo disponible a favor · Toca para ${mostrarMovimientos ? 'ocultar' : 'ver'} movimientos (${movimientos.length})`}
           </Text>
 
+          <View style={styles.filaAccionesBilletera}>
+            <Pressable
+              onPress={() => setModalRecargaAbierto(true)}
+              style={({ pressed }) => [
+                styles.botonRecargar,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              <Icono nombre="billetera" size={14} color={colores.texto} />
+              <Text style={styles.textoBotonRecargar}>Recargar Yape / Plin</Text>
+            </Pressable>
+            {recargasPendientes > 0 ? (
+              <View style={styles.pillRecargaPendiente}>
+                <Text style={styles.textoPillRecarga}>
+                  {recargasPendientes} en revisión
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
           {mostrarMovimientos ? (
             <View style={styles.listaMovimientos}>
-              {movimientos.length === 0 ? (
+              {recargas.slice(0, 3).map((rec) => (
+                <View key={rec.id} style={styles.filaMovimiento}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.descMovimiento} numberOfLines={1}>
+                      Recarga {rec.metodo.toUpperCase()} ({rec.estado})
+                    </Text>
+                    <Text style={styles.fechaMovimiento}>
+                      {new Date(rec.created_at).toLocaleString('es-PE', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[
+                      styles.montoMovimiento,
+                      rec.estado === 'aprobada'
+                        ? styles.montoPositivo
+                        : rec.estado === 'rechazada'
+                          ? styles.montoNegativo
+                          : { color: colores.acento },
+                    ]}
+                  >
+                    +S/ {rec.monto.toFixed(2)}
+                  </Text>
+                </View>
+              ))}
+              {movimientos.length === 0 && recargas.length === 0 ? (
                 <Text style={styles.textoMovVacio}>
                   Aún no hay movimientos de comisiones o recargas.
                 </Text>
@@ -383,6 +536,150 @@ export default function PantallaHistorialConductor() {
           })}
         </ScrollView>
       )}
+
+      {/* Modal de Recarga Yape / Plin */}
+      <Modal
+        visible={modalRecargaAbierto}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setModalRecargaAbierto(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalBackdrop}
+        >
+          <View style={[styles.modalCard, sombras.fuerte]}>
+            <View style={styles.modalHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Icono nombre="billetera" size={18} color={colores.primario} />
+                <Text style={styles.modalTitulo}>Recargar Billetera</Text>
+              </View>
+              <Pressable
+                onPress={() => setModalRecargaAbierto(false)}
+                hitSlop={10}
+              >
+                <Icono nombre="cerrar" size={20} color={colores.textoSuave} />
+              </Pressable>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Text style={styles.modalAyuda}>
+                Transfiere por Yape o Plin a la cuenta oficial de Haku Ride y adjunta tu captura para acreditación rápida.
+              </Text>
+
+              <View style={styles.filaMetodos}>
+                {(['yape', 'plin'] as const).map((m) => {
+                  const activo = metodoRecarga === m;
+                  return (
+                    <Pressable
+                      key={m}
+                      onPress={() => setMetodoRecarga(m)}
+                      style={[
+                        styles.chipMetodo,
+                        activo && styles.chipMetodoActivo,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.textoChipMetodo,
+                          activo && styles.textoChipMetodoActivo,
+                        ]}
+                      >
+                        {m.toUpperCase()}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <View style={styles.filaMontosRapidos}>
+                {['10', '20', '30', '50'].map((val) => {
+                  const activo = montoRecarga === val;
+                  return (
+                    <Pressable
+                      key={val}
+                      onPress={() => setMontoRecarga(val)}
+                      style={[
+                        styles.chipMonto,
+                        activo && styles.chipMontoActivo,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.textoChipMonto,
+                          activo && styles.textoChipMontoActivo,
+                        ]}
+                      >
+                        S/ {val}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Input
+                etiqueta="Monto transferido (S/)"
+                value={montoRecarga}
+                onChangeText={setMontoRecarga}
+                keyboardType="decimal-pad"
+                placeholder="20.00"
+                contenedorEstilo={{ marginBottom: 10 }}
+              />
+
+              <Input
+                etiqueta="N.° de operación (opcional)"
+                value={numeroOperacion}
+                onChangeText={setNumeroOperacion}
+                placeholder="Ej. 0847291"
+                contenedorEstilo={{ marginBottom: 12 }}
+              />
+
+              {comprobante ? (
+                <View style={styles.previewComprobanteWrap}>
+                  <Image
+                    source={{ uri: comprobante.uri }}
+                    style={styles.previewComprobante}
+                    resizeMode="cover"
+                  />
+                  <Pressable
+                    onPress={() => setComprobante(null)}
+                    style={styles.botonQuitarComprobante}
+                  >
+                    <Text style={styles.textoQuitarComprobante}>Cambiar captura</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.filaBotonesFoto}>
+                  <Pressable
+                    onPress={() => void elegirComprobante('galeria')}
+                    style={styles.botonAdjuntar}
+                  >
+                    <Icono nombre="camara" size={16} color={colores.primario} />
+                    <Text style={styles.textoAdjuntar}>Subir captura</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => void elegirComprobante('camara')}
+                    style={styles.botonAdjuntar}
+                  >
+                    <Icono nombre="camara" size={16} color={colores.primario} />
+                    <Text style={styles.textoAdjuntar}>Tomar foto</Text>
+                  </Pressable>
+                </View>
+              )}
+
+              <Button
+                label="Enviar comprobante"
+                onPress={() => void enviarSolicitudRecarga()}
+                cargando={enviandoRecarga}
+                estilo={{ marginTop: 14 }}
+              />
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
@@ -648,5 +945,165 @@ const styles = StyleSheet.create({
   },
   montoNegativo: {
     color: '#FCA5A5',
+  },
+  filaAccionesBilletera: {
+    marginTop: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  botonRecargar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colores.acento,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: radios.pill,
+  },
+  textoBotonRecargar: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colores.texto,
+  },
+  pillRecargaPendiente: {
+    backgroundColor: 'rgba(250, 204, 21, 0.2)',
+    borderWidth: 1,
+    borderColor: 'rgba(250, 204, 21, 0.45)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radios.pill,
+  },
+  textoPillRecarga: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colores.acento,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 10, 30, 0.72)',
+    justifyContent: 'flex-end',
+  },
+  modalCard: {
+    backgroundColor: colores.fondo,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: '88%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 12,
+    marginBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colores.borde,
+  },
+  modalTitulo: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: colores.texto,
+  },
+  modalAyuda: {
+    fontSize: 12,
+    color: colores.textoSuave,
+    lineHeight: 18,
+    marginBottom: 12,
+  },
+  filaMetodos: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 10,
+  },
+  chipMetodo: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: radios.md,
+    borderWidth: 1.5,
+    borderColor: colores.borde,
+    alignItems: 'center',
+    backgroundColor: colores.superficie,
+  },
+  chipMetodoActivo: {
+    backgroundColor: colores.primario,
+    borderColor: colores.primario,
+  },
+  textoChipMetodo: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: colores.texto,
+  },
+  textoChipMetodoActivo: {
+    color: '#FFFFFF',
+  },
+  filaMontosRapidos: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  chipMonto: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: radios.sm + 2,
+    borderWidth: 1,
+    borderColor: colores.borde,
+    alignItems: 'center',
+    backgroundColor: colores.superficie,
+  },
+  chipMontoActivo: {
+    backgroundColor: colores.acento,
+    borderColor: colores.acentoOscuro,
+  },
+  textoChipMonto: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colores.texto,
+  },
+  textoChipMontoActivo: {
+    color: colores.texto,
+    fontWeight: '900',
+  },
+  filaBotonesFoto: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  botonAdjuntar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colores.primarioBorde,
+    backgroundColor: colores.primarioSuave,
+    borderRadius: radios.md,
+    paddingVertical: 14,
+  },
+  textoAdjuntar: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colores.primario,
+  },
+  previewComprobanteWrap: {
+    alignItems: 'center',
+    gap: 8,
+  },
+  previewComprobante: {
+    width: '100%',
+    height: 160,
+    borderRadius: radios.md,
+    backgroundColor: colores.superficie,
+  },
+  botonQuitarComprobante: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  textoQuitarComprobante: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colores.primario,
   },
 });

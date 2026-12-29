@@ -889,6 +889,17 @@ export default function HomePage() {
 
           <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left text-[11px] text-zinc-400">
             <p>© {new Date().getFullYear()} Haku Ride. Todos los derechos reservados.</p>
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              <Link href="/privacidad" className="hover:text-[#FACC15] transition-colors">
+                Política de Privacidad
+              </Link>
+              <Link href="/terminos" className="hover:text-[#FACC15] transition-colors">
+                Términos y Condiciones
+              </Link>
+              <Link href="/eliminar-cuenta" className="hover:text-[#FACC15] transition-colors">
+                Eliminar cuenta
+              </Link>
+            </div>
             <p>Movilidad moderna hecha para Huancavelica, Perú</p>
           </div>
         </div>

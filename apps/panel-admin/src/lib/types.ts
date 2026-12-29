@@ -87,6 +87,24 @@ export interface MovimientoBilletera {
   created_at: string;
 }
 
+export type EstadoSolicitudRecarga = 'pendiente' | 'aprobada' | 'rechazada';
+
+export interface SolicitudRecarga {
+  id: string;
+  conductor_id: string;
+  conductor_nombre: string;
+  monto: number;
+  metodo: 'yape' | 'plin';
+  numero_operacion?: string | null;
+  comprobante_url: string;
+  origen_comprobante?: 'storage' | 'firestore';
+  estado: EstadoSolicitudRecarga;
+  notas_admin?: string | null;
+  revisado_por?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Profile {
   id: string;
   rol: UserRole;

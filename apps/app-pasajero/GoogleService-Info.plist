@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>CLIENT_ID</key>
-	<string>44228988408-3oln8a6cntphg0unjlaahi0e9biektm5.apps.googleusercontent.com</string>
+	<string>44228988408-9pua8q488u6kf841ng474o81a9f2ieoj.apps.googleusercontent.com</string>
 	<key>REVERSED_CLIENT_ID</key>
-	<string>com.googleusercontent.apps.44228988408-3oln8a6cntphg0unjlaahi0e9biektm5</string>
+	<string>com.googleusercontent.apps.44228988408-9pua8q488u6kf841ng474o81a9f2ieoj</string>
 	<key>ANDROID_CLIENT_ID</key>
-	<string>44228988408-8hh6gvdluu2gtf9kf8r5por2rgv5qsvp.apps.googleusercontent.com</string>
+	<string>44228988408-5oqog6sbasvg5ou4qdb0grgqc9lhtt1g.apps.googleusercontent.com</string>
 	<key>API_KEY</key>
 	<string>AIzaSyCxUi7q-g1UIE54tx6rtaxwIz_aA0iMd30</string>
 	<key>GCM_SENDER_ID</key>
@@ -15,7 +15,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.joscar03.dev.apppasajero</string>
+	<string>com.koddecs.hakuride</string>
 	<key>PROJECT_ID</key>
 	<string>taxi-hvca-app</string>
 	<key>STORAGE_BUCKET</key>
@@ -31,6 +31,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:44228988408:ios:2f31f27db18be36af5da0d</string>
+	<string>1:44228988408:ios:34cfb38efcfd8396f5da0d</string>
 </dict>
 </plist>
