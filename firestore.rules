@@ -1,5 +1,5 @@
 // ===============================================================
-// Assumed Data Model (Multi-Role Profiles & Uniqueness Indexes)
+// Assumed Data Model (Multi-Role Profiles, Rides, Safety & Wallet)
 // ===============================================================
 //
 // Collection: perfiles
@@ -11,8 +11,30 @@
 //   - telefono_verificado: bool (only true when backed by Firebase Auth phone_number)
 //   - estado_documentos: string (optional, 'pendiente' | 'en_revision' | 'aprobado' | 'rechazado';
 //       non-admin clients may only initialize 'pendiente' or submit 'en_revision', never 'aprobado')
+//   - saldo_comisiones: number (absent or 0 on client create; owner may only decrease on trip commission)
+//   - lugares_favoritos: list<map> (optional, max 8 items)
+//   - push_token: string | null (optional, max 512 chars)
 //   - calificacion_promedio: number (5.0 on create, immutable by owner)
 //   - created_at: string (immutable)
+//
+// Subcollection: perfiles/{userId}/documentos_kyc/{tipoDoc}
+// Document ID: 'dni' | 'licencia' | 'soat' | 'vehiculo' | 'selfie'
+// Fields (strict schema):
+//   - tipo: string (required, must match tipoDoc)
+//   - url: string (required; https:// <= 2048 chars if origen=='storage',
+//       or data:image/(jpeg|jpg|png|webp);base64,... <= 920000 chars if origen=='firestore')
+//   - storage_path: string | null (scoped to kyc_conductores/{userId}/{tipoDoc}.jpg for storage, null for firestore)
+//   - origen: string (required, 'storage' | 'firestore')
+//   - updated_at: string (required, ISO-8601 timestamp string)
+//
+// Subcollection: solicitudes_viaje/{solicitudId}/mensajes/{mensajeId}
+// Fields (strict schema):
+//   - solicitud_id: string (required, must match solicitudId)
+//   - remitente_id: string (required, must match request.auth.uid)
+//   - remitente_rol: string (required, 'pasajero' | 'conductor', verified against trip)
+//   - remitente_nombre: string | null (optional, max 100 chars)
+//   - texto: string (required, 1..500 chars)
+//   - created_at: string (required, ISO-8601 timestamp string)
 //
 // Collection: telefonos_registrados
 // Document ID: Peruvian E.164 mobile number (^\\+519[0-9]{8}$, 12 chars)
@@ -27,6 +49,55 @@
 //   - uid: string (required, 1..128 chars, immutable, must match request.auth.uid)
 //   - created_at: string (required, ISO-8601 timestamp string 19..40 chars, immutable)
 //   - updated_at: string (required, ISO-8601 timestamp string 19..40 chars)
+//
+// Collection: alertas_sos/{alertaId}
+// Fields (strict schema):
+//   - solicitud_id: string (required, 1..128 chars, must reference existing trip where caller participates)
+//   - usuario_id: string (required, immutable, must match request.auth.uid on client create)
+//   - usuario_rol: string (required, immutable, 'pasajero' | 'conductor')
+//   - usuario_nombre: string (required, 1..120 chars)
+//   - usuario_telefono: string | null (optional, max 32 chars)
+//   - contraparte_nombre: string | null (optional, max 120 chars)
+//   - vehiculo: string | null (optional, max 120 chars)
+//   - lat: number | null (optional, -90..90)
+//   - lng: number | null (optional, -180..180)
+//   - direccion: string | null (optional, max 400 chars)
+//   - estado: string (required, 'activa' on client create; 'activa' | 'en_atencion' | 'resuelta')
+//   - notas_admin: string | null (optional, must be null on client create; max 1000 chars for admin)
+//   - created_at: string (required, immutable, ISO-8601 timestamp string)
+//   - updated_at: string (required, ISO-8601 timestamp string)
+//
+// Collection: seguimientos_viaje/{token}
+// Document ID: random URL-safe token (16..64 chars, ^[A-Za-z0-9_-]{16,64}$)
+// Public get by exact token only (list restricted to admin). No PII fields allowed.
+// Fields (strict schema):
+//   - solicitud_id: string (required, immutable on update, must match existing trip of caller)
+//   - pasajero_nombre: string (required, 1..120 chars)
+//   - conductor_nombre: string (required, 1..120 chars)
+//   - conductor_vehiculo: string | null (optional, max 120 chars)
+//   - origen_lat, destino_lat: number (required, -90..90)
+//   - origen_lng, destino_lng: number (required, -180..180)
+//   - origen_direccion, destino_direccion: string | null (optional, max 400 chars)
+//   - conductor_lat: number | null (optional, -90..90)
+//   - conductor_lng: number | null (optional, -180..180)
+//   - estado: string (required, valid SolicitudEstado)
+//   - metodo_pago: string | null (optional, 'efectivo' | 'yape' | 'plin')
+//   - precio: number (required, > 0 && <= 10000)
+//   - activo: bool (required)
+//   - created_at, updated_at: string (required, ISO-8601 timestamp string)
+//
+// Collection: movimientos_billetera/{movId}
+// Document ID: 'com_' + solicitud_id for driver commission debits; auto-ID for admin recharges/adjustments
+// Fields (strict schema):
+//   - conductor_id: string (required, 1..128 chars, must match request.auth.uid on client create)
+//   - tipo: string (required, 'comision_viaje' | 'recarga' | 'ajuste'; only 'comision_viaje' for client)
+//   - monto: number (required, -10000..100000; <= 0 for client)
+//   - saldo_resultante: number (required, -100000..1000000)
+//   - solicitud_id: string | null (optional, required non-null for client 'comision_viaje')
+//   - descripcion: string (required, 1..500 chars)
+//   - metodo_recarga: string | null (optional, 'efectivo' | 'yape' | 'plin'; null for client)
+//   - registrado_por: string | null (optional, max 128 chars)
+//   - created_at: string (required, ISO-8601 timestamp string)
 //
 // ===============================================================
 rules_version = '2';
@@ -132,6 +203,262 @@ service cloud.firestore {
         isValidIsoTimestampString(data.updated_at);
     }
 
+    function hasConductorRoleInData(data) {
+      return data.rol == 'conductor' || (
+        data.get('roles', []) is list &&
+        'conductor' in data.get('roles', [])
+      );
+    }
+
+    function isOptionalNullableString(data, field, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidLat(val) {
+      return val is number && val >= -90 && val <= 90;
+    }
+
+    function isValidLng(val) {
+      return val is number && val >= -180 && val <= 180;
+    }
+
+    function isOptionalNullableLat(data, field) {
+      return !(field in data) || data[field] == null || isValidLat(data[field]);
+    }
+
+    function isOptionalNullableLng(data, field) {
+      return !(field in data) || data[field] == null || isValidLng(data[field]);
+    }
+
+    function isValidDocumentoKyc(data, userId, tipoDoc) {
+      return tipoDoc in ['dni', 'licencia', 'soat', 'vehiculo', 'selfie'] &&
+        data.keys().hasOnly(['tipo', 'url', 'storage_path', 'origen', 'updated_at']) &&
+        data.keys().hasAll(['tipo', 'url', 'origen', 'updated_at']) &&
+        data.tipo == tipoDoc &&
+        data.url is string &&
+        isValidIsoTimestampString(data.updated_at) &&
+        (
+          (
+            data.origen == 'storage' &&
+            data.url.size() >= 12 &&
+            data.url.size() <= 2048 &&
+            data.url.matches('^https://.*') &&
+            data.get('storage_path', null) == 'kyc_conductores/' + userId + '/' + tipoDoc + '.jpg'
+          ) ||
+          (
+            data.origen == 'firestore' &&
+            data.url.size() >= 32 &&
+            data.url.size() <= 920000 &&
+            data.url[0:32].matches('^data:image/(jpeg|jpg|png|webp);base64,.*') &&
+            data.get('storage_path', null) == null
+          )
+        );
+    }
+
+    function isValidMensajeChat(data, solicitudId) {
+      return data.keys().hasOnly([
+          'solicitud_id',
+          'remitente_id',
+          'remitente_rol',
+          'remitente_nombre',
+          'texto',
+          'created_at'
+        ]) &&
+        data.keys().hasAll([
+          'solicitud_id',
+          'remitente_id',
+          'remitente_rol',
+          'texto',
+          'created_at'
+        ]) &&
+        data.solicitud_id == solicitudId &&
+        data.remitente_id is string &&
+        data.remitente_id.size() > 0 &&
+        data.remitente_id.size() <= 128 &&
+        data.remitente_rol in ['pasajero', 'conductor'] &&
+        isOptionalNullableString(data, 'remitente_nombre', 100) &&
+        data.texto is string &&
+        data.texto.size() >= 1 &&
+        data.texto.size() <= 500 &&
+        isValidIsoTimestampString(data.created_at);
+    }
+
+    function isValidAlertaSos(data) {
+      return data.keys().hasOnly([
+          'solicitud_id',
+          'usuario_id',
+          'usuario_rol',
+          'usuario_nombre',
+          'usuario_telefono',
+          'contraparte_nombre',
+          'vehiculo',
+          'lat',
+          'lng',
+          'direccion',
+          'estado',
+          'notas_admin',
+          'created_at',
+          'updated_at'
+        ]) &&
+        data.keys().hasAll([
+          'solicitud_id',
+          'usuario_id',
+          'usuario_rol',
+          'usuario_nombre',
+          'estado',
+          'created_at',
+          'updated_at'
+        ]) &&
+        data.solicitud_id is string &&
+        data.solicitud_id.size() >= 1 &&
+        data.solicitud_id.size() <= 128 &&
+        data.usuario_id is string &&
+        data.usuario_id.size() >= 1 &&
+        data.usuario_id.size() <= 128 &&
+        data.usuario_rol in ['pasajero', 'conductor'] &&
+        data.usuario_nombre is string &&
+        data.usuario_nombre.size() >= 1 &&
+        data.usuario_nombre.size() <= 120 &&
+        isOptionalNullableString(data, 'usuario_telefono', 32) &&
+        isOptionalNullableString(data, 'contraparte_nombre', 120) &&
+        isOptionalNullableString(data, 'vehiculo', 120) &&
+        isOptionalNullableLat(data, 'lat') &&
+        isOptionalNullableLng(data, 'lng') &&
+        isOptionalNullableString(data, 'direccion', 400) &&
+        data.estado in ['activa', 'en_atencion', 'resuelta'] &&
+        isOptionalNullableString(data, 'notas_admin', 1000) &&
+        isValidIsoTimestampString(data.created_at) &&
+        isValidIsoTimestampString(data.updated_at);
+    }
+
+    function isValidSeguimientoToken(token) {
+      return token is string &&
+        token.size() >= 16 &&
+        token.size() <= 64 &&
+        token.matches('^[A-Za-z0-9_-]{16,64}$');
+    }
+
+    function isValidSeguimientoViaje(data) {
+      // Lista blanca estricta: prohíbe persistir PII sensible (telefono, dni, email, etc.)
+      return data.keys().hasOnly([
+          'solicitud_id',
+          'pasajero_nombre',
+          'conductor_nombre',
+          'conductor_vehiculo',
+          'origen_lat',
+          'origen_lng',
+          'destino_lat',
+          'destino_lng',
+          'origen_direccion',
+          'destino_direccion',
+          'conductor_lat',
+          'conductor_lng',
+          'estado',
+          'metodo_pago',
+          'precio',
+          'activo',
+          'created_at',
+          'updated_at'
+        ]) &&
+        data.keys().hasAll([
+          'solicitud_id',
+          'pasajero_nombre',
+          'conductor_nombre',
+          'origen_lat',
+          'origen_lng',
+          'destino_lat',
+          'destino_lng',
+          'estado',
+          'precio',
+          'activo',
+          'created_at',
+          'updated_at'
+        ]) &&
+        data.solicitud_id is string &&
+        data.solicitud_id.size() >= 1 &&
+        data.solicitud_id.size() <= 128 &&
+        data.pasajero_nombre is string &&
+        data.pasajero_nombre.size() >= 1 &&
+        data.pasajero_nombre.size() <= 120 &&
+        data.conductor_nombre is string &&
+        data.conductor_nombre.size() >= 1 &&
+        data.conductor_nombre.size() <= 120 &&
+        isOptionalNullableString(data, 'conductor_vehiculo', 120) &&
+        isValidLat(data.origen_lat) &&
+        isValidLng(data.origen_lng) &&
+        isValidLat(data.destino_lat) &&
+        isValidLng(data.destino_lng) &&
+        isOptionalNullableString(data, 'origen_direccion', 400) &&
+        isOptionalNullableString(data, 'destino_direccion', 400) &&
+        isOptionalNullableLat(data, 'conductor_lat') &&
+        isOptionalNullableLng(data, 'conductor_lng') &&
+        data.estado in [
+          'buscando',
+          'aceptado',
+          'en_camino_origen',
+          'en_punto_recojo',
+          'en_curso',
+          'completado',
+          'cancelada'
+        ] &&
+        (
+          !('metodo_pago' in data) ||
+          data.metodo_pago == null ||
+          data.metodo_pago in ['efectivo', 'yape', 'plin']
+        ) &&
+        data.precio is number &&
+        data.precio > 0 &&
+        data.precio <= 10000 &&
+        data.activo is bool &&
+        isValidIsoTimestampString(data.created_at) &&
+        isValidIsoTimestampString(data.updated_at);
+    }
+
+    function isValidMovimientoBilletera(data) {
+      return data.keys().hasOnly([
+          'conductor_id',
+          'tipo',
+          'monto',
+          'saldo_resultante',
+          'solicitud_id',
+          'descripcion',
+          'metodo_recarga',
+          'registrado_por',
+          'created_at'
+        ]) &&
+        data.keys().hasAll([
+          'conductor_id',
+          'tipo',
+          'monto',
+          'saldo_resultante',
+          'descripcion',
+          'created_at'
+        ]) &&
+        data.conductor_id is string &&
+        data.conductor_id.size() >= 1 &&
+        data.conductor_id.size() <= 128 &&
+        data.tipo in ['comision_viaje', 'recarga', 'ajuste'] &&
+        data.monto is number &&
+        data.monto >= -10000 &&
+        data.monto <= 100000 &&
+        data.saldo_resultante is number &&
+        data.saldo_resultante >= -100000 &&
+        data.saldo_resultante <= 1000000 &&
+        isOptionalNullableString(data, 'solicitud_id', 128) &&
+        data.descripcion is string &&
+        data.descripcion.size() >= 1 &&
+        data.descripcion.size() <= 500 &&
+        (
+          !('metodo_recarga' in data) ||
+          data.metodo_recarga == null ||
+          data.metodo_recarga in ['efectivo', 'yape', 'plin']
+        ) &&
+        isOptionalNullableString(data, 'registrado_por', 128) &&
+        isValidIsoTimestampString(data.created_at);
+    }
+
     // 1. Perfiles de usuario (pasajeros, conductores y administradores)
     match /perfiles/{userId} {
       // Evitar raspado masivo (PII): solo administradores pueden listar todos los perfiles.
@@ -140,7 +467,7 @@ service cloud.firestore {
       allow list: if isAdmin();
 
       // Creación: los usuarios normales solo pueden registrarse como 'pasajero' o 'conductor',
-      // nunca como 'admin', ni auto-aprobarse KYC, ni auto-verificarse el teléfono sin respaldo de Firebase Auth.
+      // nunca como 'admin', ni auto-aprobarse KYC, ni inflar saldo, ni auto-verificarse el teléfono sin respaldo de Firebase Auth.
       allow create: if isAdmin() || (
         isOwner(userId) &&
         request.resource.data.id == userId &&
@@ -150,6 +477,10 @@ service cloud.firestore {
           isValidClientRolesList(request.resource.data.roles)
         ) &&
         request.resource.data.calificacion_promedio == 5.0 &&
+        (
+          !('saldo_comisiones' in request.resource.data) ||
+          request.resource.data.saldo_comisiones == 0
+        ) &&
         (
           !('estado_documentos' in request.resource.data) ||
           request.resource.data.estado_documentos == 'pendiente'
@@ -175,6 +506,7 @@ service cloud.firestore {
           (
             hasRole('conductor') &&
             request.resource.data.get('saldo_comisiones', 0) is number &&
+            request.resource.data.get('saldo_comisiones', 0) >= -100000 &&
             request.resource.data.get('saldo_comisiones', 0) <= resource.data.get('saldo_comisiones', 0)
           )
         ) &&
@@ -190,28 +522,26 @@ service cloud.firestore {
           (
             resource.data.get('estado_documentos', null) == null &&
             request.resource.data.get('estado_documentos', null) == 'pendiente' &&
-            (
-              resource.data.rol == 'conductor' ||
-              (
-                request.resource.data.get('roles', []) is list &&
-                'conductor' in request.resource.data.get('roles', [])
-              )
-            )
+            hasConductorRoleInData(request.resource.data)
           ) ||
           (
             request.resource.data.get('estado_documentos', null) == 'en_revision' &&
-            (
-              resource.data.rol == 'conductor' ||
-              (
-                resource.data.get('roles', []) is list &&
-                'conductor' in resource.data.get('roles', [])
-              ) ||
-              (
-                request.resource.data.get('roles', []) is list &&
-                'conductor' in request.resource.data.get('roles', [])
-              )
-            )
+            hasConductorRoleInData(request.resource.data)
           )
+        ) &&
+        (
+          !('lugares_favoritos' in request.resource.data) ||
+          request.resource.data.lugares_favoritos == null ||
+          (
+            request.resource.data.lugares_favoritos is list &&
+            request.resource.data.lugares_favoritos.size() <= 8
+          )
+        ) &&
+        isOptionalNullableString(request.resource.data, 'push_token', 512) &&
+        (
+          !('push_token_updated_at' in request.resource.data) ||
+          request.resource.data.push_token_updated_at == null ||
+          isValidIsoTimestampString(request.resource.data.push_token_updated_at)
         ) &&
         (
           request.resource.data.telefono_verificado == false ||
@@ -238,16 +568,17 @@ service cloud.firestore {
 
       allow delete: if isAdmin();
 
-      // 1.1 Documentos fotográficos KYC del conductor (solo dueño o admin)
+      // 1.1 Documentos fotográficos KYC del conductor (solo dueño conductor o admin)
       match /documentos_kyc/{tipoDoc} {
         allow read: if isOwner(userId) || isAdmin();
-        allow create, update: if isAdmin() || (
+        allow create, update: if (
+          isAdmin() &&
+          isValidDocumentoKyc(request.resource.data, userId, tipoDoc)
+        ) || (
           isOwner(userId) &&
-          tipoDoc in ['dni', 'licencia', 'soat', 'vehiculo', 'selfie'] &&
-          request.resource.data.tipo == tipoDoc &&
-          request.resource.data.url is string &&
-          request.resource.data.url.size() > 10 &&
-          request.resource.data.updated_at is string
+          exists(/databases/$(database)/documents/perfiles/$(userId)) &&
+          hasRole('conductor') &&
+          isValidDocumentoKyc(request.resource.data, userId, tipoDoc)
         );
         allow delete: if isOwner(userId) || isAdmin();
       }
@@ -288,7 +619,7 @@ service cloud.firestore {
         (
           !('expira_en' in request.resource.data) ||
           request.resource.data.expira_en == null ||
-          request.resource.data.expira_en is string
+          isValidIsoTimestampString(request.resource.data.expira_en)
         )
       );
 
@@ -313,7 +644,8 @@ service cloud.firestore {
             !(resource.data.estado in ['completado', 'cancelada']) &&
             request.resource.data.estado == 'cancelada' &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'cancelado_por', 'motivo_cancelacion']) &&
-            (!('cancelado_por' in request.resource.data) || request.resource.data.cancelado_por == 'pasajero')
+            (!('cancelado_por' in request.resource.data) || request.resource.data.cancelado_por == 'pasajero') &&
+            isOptionalNullableString(request.resource.data, 'motivo_cancelacion', 300)
           ) ||
           // C) Conductor asignado avanza el estado del viaje en orden secuencial
           (
@@ -332,8 +664,7 @@ service cloud.firestore {
                 request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'llegada_origen_at']) &&
                 resource.data.estado in ['aceptado', 'en_camino_origen'] &&
                 request.resource.data.estado == 'en_punto_recojo' &&
-                request.resource.data.llegada_origen_at is string &&
-                request.resource.data.llegada_origen_at.size() > 0
+                isValidIsoTimestampString(request.resource.data.llegada_origen_at)
               ) ||
               (
                 request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'comision_porcentaje', 'comision_monto']) &&
@@ -353,7 +684,8 @@ service cloud.firestore {
             resource.data.estado in ['aceptado', 'en_camino_origen', 'en_punto_recojo', 'en_curso'] &&
             request.resource.data.estado == 'cancelada' &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'cancelado_por', 'motivo_cancelacion']) &&
-            (!('cancelado_por' in request.resource.data) || request.resource.data.cancelado_por == 'conductor')
+            (!('cancelado_por' in request.resource.data) || request.resource.data.cancelado_por == 'conductor') &&
+            isOptionalNullableString(request.resource.data, 'motivo_cancelacion', 300)
           ) ||
           // D) Pasajero o conductor asignado registran calificación sobre un viaje completado (una sola vez)
           (
@@ -368,7 +700,8 @@ service cloud.firestore {
                 ]) &&
                 request.resource.data.calificacion_conductor is number &&
                 request.resource.data.calificacion_conductor >= 1 &&
-                request.resource.data.calificacion_conductor <= 5
+                request.resource.data.calificacion_conductor <= 5 &&
+                isOptionalNullableString(request.resource.data, 'comentario_calificacion', 500)
               ) ||
               (
                 resource.data.conductor_id == request.auth.uid &&
@@ -379,7 +712,8 @@ service cloud.firestore {
                 ]) &&
                 request.resource.data.calificacion_pasajero is number &&
                 request.resource.data.calificacion_pasajero >= 1 &&
-                request.resource.data.calificacion_pasajero <= 5
+                request.resource.data.calificacion_pasajero <= 5 &&
+                isOptionalNullableString(request.resource.data, 'comentario_calificacion', 500)
               )
             )
           )
@@ -396,18 +730,22 @@ service cloud.firestore {
       match /mensajes/{mensajeId} {
         allow read: if isAuthenticated() && (
           isAdmin() ||
-          get(/databases/$(database)/documents/solicitudes_viaje/$(solicitudId)).data.pasajero_id == request.auth.uid ||
-          get(/databases/$(database)/documents/solicitudes_viaje/$(solicitudId)).data.conductor_id == request.auth.uid
+          (
+            exists(/databases/$(database)/documents/solicitudes_viaje/$(solicitudId)) &&
+            (
+              get(/databases/$(database)/documents/solicitudes_viaje/$(solicitudId)).data.pasajero_id == request.auth.uid ||
+              get(/databases/$(database)/documents/solicitudes_viaje/$(solicitudId)).data.conductor_id == request.auth.uid
+            )
+          )
         );
 
-        allow create: if isAdmin() || (
+        allow create: if (
+          isAdmin() &&
+          isValidMensajeChat(request.resource.data, solicitudId)
+        ) || (
           isAuthenticated() &&
-          request.resource.data.solicitud_id == solicitudId &&
+          isValidMensajeChat(request.resource.data, solicitudId) &&
           request.resource.data.remitente_id == request.auth.uid &&
-          request.resource.data.texto is string &&
-          request.resource.data.texto.size() >= 1 &&
-          request.resource.data.texto.size() <= 500 &&
-          request.resource.data.created_at is string &&
           exists(/databases/$(database)/documents/solicitudes_viaje/$(solicitudId)) &&
           get(/databases/$(database)/documents/solicitudes_viaje/$(solicitudId)).data.estado in [
             'aceptado',
@@ -427,7 +765,13 @@ service cloud.firestore {
           )
         );
 
-        allow update, delete: if isAdmin();
+        allow update: if isAdmin() &&
+          isValidMensajeChat(request.resource.data, solicitudId) &&
+          request.resource.data.solicitud_id == resource.data.solicitud_id &&
+          request.resource.data.remitente_id == resource.data.remitente_id &&
+          request.resource.data.created_at == resource.data.created_at;
+
+        allow delete: if isAdmin();
       }
     }
 
@@ -587,27 +931,69 @@ service cloud.firestore {
       );
       allow list: if isAdmin();
 
-      allow create: if isAuthenticated() &&
+      allow create: if (
+        isAdmin() &&
+        isValidAlertaSos(request.resource.data)
+      ) || (
+        isAuthenticated() &&
+        isValidAlertaSos(request.resource.data) &&
         request.resource.data.usuario_id == request.auth.uid &&
-        request.resource.data.usuario_rol in ['pasajero', 'conductor'] &&
         request.resource.data.estado == 'activa' &&
-        request.resource.data.created_at is string;
+        request.resource.data.get('notas_admin', null) == null &&
+        exists(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)) &&
+        (
+          (
+            request.resource.data.usuario_rol == 'pasajero' &&
+            get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.pasajero_id == request.auth.uid
+          ) ||
+          (
+            request.resource.data.usuario_rol == 'conductor' &&
+            get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.conductor_id == request.auth.uid
+          )
+        )
+      );
 
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin() &&
+        isValidAlertaSos(request.resource.data) &&
+        request.resource.data.solicitud_id == resource.data.solicitud_id &&
+        request.resource.data.usuario_id == resource.data.usuario_id &&
+        request.resource.data.usuario_rol == resource.data.usuario_rol &&
+        request.resource.data.created_at == resource.data.created_at;
+
+      allow delete: if isAdmin();
     }
 
-    // 10. Enlaces públicos de seguimiento en vivo por token aleatorio (sin enumeración)
+    // 10. Enlaces públicos de seguimiento en vivo por token aleatorio (sin enumeración ni PII)
     match /seguimientos_viaje/{token} {
       allow get: if true;
       allow list: if isAdmin();
 
-      allow create, update: if isAdmin() || (
+      allow create: if (
+        isAdmin() &&
+        isValidSeguimientoToken(token) &&
+        isValidSeguimientoViaje(request.resource.data)
+      ) || (
         isAuthenticated() &&
-        request.resource.data.solicitud_id is string &&
+        isValidSeguimientoToken(token) &&
+        isValidSeguimientoViaje(request.resource.data) &&
         exists(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)) &&
         (
           get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.pasajero_id == request.auth.uid ||
           get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.conductor_id == request.auth.uid
+        )
+      );
+
+      allow update: if (
+        isAdmin() &&
+        isValidSeguimientoViaje(request.resource.data)
+      ) || (
+        isAuthenticated() &&
+        isValidSeguimientoViaje(request.resource.data) &&
+        request.resource.data.solicitud_id == resource.data.solicitud_id &&
+        exists(/databases/$(database)/documents/solicitudes_viaje/$(resource.data.solicitud_id)) &&
+        (
+          get(/databases/$(database)/documents/solicitudes_viaje/$(resource.data.solicitud_id)).data.pasajero_id == request.auth.uid ||
+          get(/databases/$(database)/documents/solicitudes_viaje/$(resource.data.solicitud_id)).data.conductor_id == request.auth.uid
         )
       );
 
@@ -620,20 +1006,35 @@ service cloud.firestore {
         isAdmin() || resource.data.conductor_id == request.auth.uid
       );
 
-      allow create: if isAdmin() || (
+      allow create: if (
+        isAdmin() &&
+        isValidMovimientoBilletera(request.resource.data)
+      ) || (
         isAuthenticated() &&
         hasRole('conductor') &&
+        isValidMovimientoBilletera(request.resource.data) &&
         request.resource.data.conductor_id == request.auth.uid &&
         request.resource.data.tipo == 'comision_viaje' &&
-        request.resource.data.monto is number &&
         request.resource.data.monto <= 0 &&
-        request.resource.data.solicitud_id is string &&
+        request.resource.data.get('metodo_recarga', null) == null &&
+        (
+          request.resource.data.get('registrado_por', null) == null ||
+          request.resource.data.get('registrado_por', null) == request.auth.uid
+        ) &&
+        request.resource.data.get('solicitud_id', null) is string &&
+        request.resource.data.solicitud_id.size() > 0 &&
         movId == 'com_' + request.resource.data.solicitud_id &&
         exists(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)) &&
-        get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.conductor_id == request.auth.uid
+        get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.conductor_id == request.auth.uid &&
+        getAfter(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.estado == 'completado'
       );
 
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin() &&
+        isValidMovimientoBilletera(request.resource.data) &&
+        request.resource.data.conductor_id == resource.data.conductor_id &&
+        request.resource.data.created_at == resource.data.created_at;
+
+      allow delete: if isAdmin();
     }
 
     // Bloqueo explícito por defecto para cualquier otra colección o subcolección no declarada

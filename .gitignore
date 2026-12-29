@@ -2,13 +2,14 @@
 node_modules/
 *.tsbuildinfo
 
-# Expo / React Native / Next.js
+# Expo / React Native / Next.js / Cloud Functions
 .expo/
 .expo-shared/
 dist/
 web-build/
 .next/
 out/
+functions/lib/
 
 # Entornos
 .env

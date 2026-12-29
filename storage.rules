@@ -5,10 +5,21 @@ service firebase.storage {
       return request.auth != null;
     }
 
-    function isAdmin() {
+    function isBootstrapAdmin() {
       return isAuthenticated() &&
-        firestore.exists(/databases/(default)/documents/perfiles/$(request.auth.uid)) &&
-        firestore.get(/databases/(default)/documents/perfiles/$(request.auth.uid)).data.rol == 'admin';
+        request.auth.token.email != null &&
+        request.auth.token.email in ['locomancocapac@gmail.com'];
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.admin == true ||
+        isBootstrapAdmin() ||
+        (
+          firestore.exists(/databases/(default)/documents/perfiles/$(request.auth.uid)) &&
+          firestore.get(/databases/(default)/documents/perfiles/$(request.auth.uid)).data.rol == 'admin'
+        )
+      );
     }
 
     // Documentos KYC de conductores: solo el propio conductor (máx 5 MB imagen) o admin

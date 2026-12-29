@@ -1,0 +1,61 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "perfiles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "esta_conectado", "order": "ASCENDING" },
+        { "fieldPath": "estado_documentos", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "solicitudes_viaje",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "estado", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "solicitudes_viaje",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "pasajero_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "solicitudes_viaje",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "conductor_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "ofertas_conductores",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "solicitud_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "movimientos_billetera",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "conductor_id", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "alertas_sos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "estado", "order": "ASCENDING" },
+        { "fieldPath": "created_at", "order": "DESCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

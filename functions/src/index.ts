@@ -9,6 +9,28 @@ if (!admin.apps.length) {
 const db = admin.firestore();
 const messaging = admin.messaging();
 
+const CODIGOS_TOKEN_INVALIDO = new Set([
+  'messaging/registration-token-not-registered',
+  'messaging/invalid-registration-token',
+]);
+
+async function limpiarPushTokenInvalido(uid: string, error: unknown): Promise<void> {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : '';
+  if (!CODIGOS_TOKEN_INVALIDO.has(code)) return;
+
+  try {
+    await db.collection('perfiles').doc(uid).update({
+      push_token: null,
+      push_token_updated_at: new Date().toISOString(),
+    });
+  } catch {
+    // Limpieza en mejor esfuerzo
+  }
+}
+
 async function enviarPushAUsuario(
   uid: string | null | undefined,
   titulo: string,
@@ -36,8 +58,93 @@ async function enviarPushAUsuario(
     });
   } catch (err) {
     console.warn(`[FCM] Error enviando push a ${uid}:`, err);
+    await limpiarPushTokenInvalido(uid, err);
   }
 }
+
+async function enviarPushMulticast(
+  destinatarios: Array<{ uid: string; token: string }>,
+  titulo: string,
+  cuerpo: string,
+  data: Record<string, string> = {},
+): Promise<void> {
+  if (destinatarios.length === 0) return;
+
+  const TAMANO_LOTE = 500;
+  for (let i = 0; i < destinatarios.length; i += TAMANO_LOTE) {
+    const lote = destinatarios.slice(i, i + TAMANO_LOTE);
+    try {
+      const resp = await messaging.sendEachForMulticast({
+        tokens: lote.map((d) => d.token),
+        notification: { title: titulo, body: cuerpo },
+        android: {
+          priority: 'high',
+          notification: {
+            channelId: data.canal === 'chat' ? 'haku_chat' : 'haku_viajes_urgente',
+            color: '#6D28D9',
+            sound: 'default',
+          },
+        },
+        data,
+      });
+
+      if (resp.failureCount > 0) {
+        await Promise.all(
+          resp.responses.map((r, idx) =>
+            !r.success && r.error ? limpiarPushTokenInvalido(lote[idx]!.uid, r.error) : Promise.resolve(),
+          ),
+        );
+      }
+    } catch (err) {
+      console.warn('[FCM] Error enviando multicast:', err);
+    }
+  }
+}
+
+/**
+ * 0) Notifica por FCM a los conductores conectados y aprobados cuando nace una nueva solicitud de viaje.
+ */
+export const notificarNuevaSolicitudCercana = onDocumentCreated(
+  'solicitudes_viaje/{solicitudId}',
+  async (event) => {
+    const sol = event.data?.data();
+    if (!sol || sol.estado !== 'buscando') return;
+
+    const solicitudId = event.params.solicitudId;
+    const pasajeroId = typeof sol.pasajero_id === 'string' ? sol.pasajero_id : '';
+    const precio = Number(sol.precio_inicial ?? 0).toFixed(2);
+    const origen = String(sol.origen_direccion || 'Huancavelica').slice(0, 50);
+    const destino = String(sol.destino_direccion || 'Destino solicitado').slice(0, 50);
+
+    const conductoresSnap = await db
+      .collection('perfiles')
+      .where('esta_conectado', '==', true)
+      .where('estado_documentos', '==', 'aprobado')
+      .get();
+
+    const destinatarios: Array<{ uid: string; token: string }> = [];
+    for (const docSnap of conductoresSnap.docs) {
+      if (docSnap.id === pasajeroId) continue; // Nunca notificar al propio pasajero (Cuenta Única Multi-Rol)
+      const data = docSnap.data();
+      const esConductor =
+        data.rol === 'conductor' ||
+        (Array.isArray(data.roles) && data.roles.includes('conductor'));
+      const estaDisponible = data.estado === 'disponible';
+      const token = typeof data.push_token === 'string' ? data.push_token.trim() : '';
+
+      if (esConductor && estaDisponible && token) {
+        destinatarios.push({ uid: docSnap.id, token });
+      }
+    }
+
+    await enviarPushMulticast(
+      destinatarios,
+      `Nueva carrera · S/ ${precio}`,
+      `${origen} → ${destino}`,
+      { tipo: 'nueva_solicitud', solicitud_id: solicitudId },
+    );
+  },
+);
 
 /**
  * 1) Notifica por FCM al pasajero cuando un conductor envía una oferta.
@@ -86,7 +193,14 @@ export const notificarCambioSolicitud = onDocumentUpdated(
         'Dirígete al punto de recojo del pasajero.',
         { tipo: 'oferta_aceptada', solicitud_id: solicitudId },
       );
-    } else if (estado === 'en_punto_recojo' || estado === 'en_camino_origen') {
+    } else if (estado === 'en_camino_origen') {
+      await enviarPushAUsuario(
+        despues.pasajero_id,
+        'Tu conductor está en camino',
+        'Sigue su recorrido en tiempo real desde el mapa de Haku Ride.',
+        { tipo: 'conductor_en_camino', solicitud_id: solicitudId },
+      );
+    } else if (estado === 'en_punto_recojo') {
       await enviarPushAUsuario(
         despues.pasajero_id,
         '¡Tu conductor llegó al punto de recojo!',
@@ -172,7 +286,7 @@ export const notificarAlertaSos = onDocumentCreated(
       adminsSnap.docs.map((d) =>
         enviarPushAUsuario(
           d.id,
-          `🚨 ALERTA SOS · ${String(alerta.usuario_nombre || 'Usuario')}`,
+          `ALERTA SOS · ${String(alerta.usuario_nombre || 'Usuario')}`,
           `Emergencia reportada (${String(alerta.usuario_rol || 'viaje')}). Revisa el Panel Admin de inmediato.`,
           { tipo: 'sos', alerta_id: event.params.alertaId },
         ),
@@ -182,7 +296,8 @@ export const notificarAlertaSos = onDocumentCreated(
 );
 
 /**
- * 5) Cancela automáticamente solicitudes en `buscando` cuya vigencia (`expira_en`) venció.
+ * 5) Cancela automáticamente solicitudes en `buscando` cuya vigencia (`expira_en`) venció
+ *    en lotes seguros de máximo 450 operaciones y notifica al pasajero.
  */
 export const expirarSolicitudesVencidas = onSchedule(
   { schedule: 'every 5 minutes', timeZone: 'America/Lima' },
@@ -193,10 +308,7 @@ export const expirarSolicitudesVencidas = onSchedule(
       .where('estado', '==', 'buscando')
       .get();
 
-    const batch = db.batch();
-    let total = 0;
-
-    snap.docs.forEach((docSnap) => {
+    const vencidas = snap.docs.filter((docSnap) => {
       const data = docSnap.data();
       const limite =
         typeof data.expira_en === 'string' && data.expira_en
@@ -204,20 +316,40 @@ export const expirarSolicitudesVencidas = onSchedule(
           : new Date(
               new Date(String(data.created_at || 0)).getTime() + 15 * 60 * 1000,
             ).toISOString();
+      return limite <= ahoraIso;
+    });
 
-      if (limite <= ahoraIso) {
+    if (vencidas.length === 0) return;
+
+    const TAMANO_BATCH = 450;
+    for (let i = 0; i < vencidas.length; i += TAMANO_BATCH) {
+      const lote = vencidas.slice(i, i + TAMANO_BATCH);
+      const batch = db.batch();
+      for (const docSnap of lote) {
         batch.update(docSnap.ref, {
           estado: 'cancelada',
           cancelado_por: 'admin',
-          motivo_cancelacion: 'Expirada automáticamente tras 15 minutos sin ofertas aceptadas.',
+          motivo_cancelacion:
+            'Expirada automáticamente tras 15 minutos sin ofertas aceptadas.',
         });
-        total += 1;
       }
-    });
-
-    if (total > 0) {
       await batch.commit();
-      console.log(`[expirarSolicitudesVencidas] Expiradas: ${total}`);
     }
+
+    await Promise.all(
+      vencidas.map((docSnap) => {
+        const data = docSnap.data();
+        const pasajeroId =
+          typeof data.pasajero_id === 'string' ? data.pasajero_id : null;
+        return enviarPushAUsuario(
+          pasajeroId,
+          'Tu solicitud expiró',
+          'No se aceptó ninguna oferta en 15 min. Puedes volver a solicitar un taxi cuando gustes.',
+          { tipo: 'viaje_expirado', solicitud_id: docSnap.id },
+        );
+      }),
+    );
+
+    console.log(`[expirarSolicitudesVencidas] Expiradas: ${vencidas.length}`);
   },
 );
