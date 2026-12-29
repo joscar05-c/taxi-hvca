@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   BadgeMetodoPago,
+  BotonSosModal,
   Button,
   ChatViajeModal,
   DESTINOS_FRECUENTES_HVCA,
@@ -39,8 +40,10 @@ import {
   notificarEventoViaje,
   obtenerDireccionLegible,
   radios,
+  seguridadRepository,
   sombras,
   useAuth,
+  useAuthStore,
   useChatViaje,
   useDialog,
   useForegroundLocation,
@@ -51,6 +54,7 @@ import {
   type ConfiguracionTarifas,
   type Coordenadas,
   type DestinoFrecuenteHvca,
+  type LugarFavorito,
   type MetodoPago,
   type OfertaConductor,
   type Profile,
@@ -147,6 +151,7 @@ export default function PantallaMapa() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { perfil, sesion } = useAuth();
+  const { setPerfil } = useAuthStore();
   const dialog = useDialog();
   const toast = useToast();
   const {
@@ -191,6 +196,9 @@ export default function PantallaMapa() {
   const fetchedConductoresRef = useRef<Set<string>>(new Set());
   const ofertasNotificadasRef = useRef<Set<string>>(new Set());
   const ultimoEstadoViajeRef = useRef<SolicitudEstado | null>(null);
+  const tokenSeguimientoRef = useRef<string | null>(null);
+  const [urlSeguimientoVivo, setUrlSeguimientoVivo] = useState<string | null>(null);
+  const [segundosParaExpirar, setSegundosParaExpirar] = useState<number | null>(null);
 
   const [viajeAceptado, setViajeAceptado] = useState<SolicitudViaje | null>(null);
   const [perfilConductor, setPerfilConductor] = useState<Profile | null>(null);
@@ -929,6 +937,153 @@ export default function PantallaMapa() {
     await Linking.openURL(`https://wa.me/${numero}?text=${msg}`);
   }
 
+  // Cuenta regresiva y expiración automática de solicitud en `buscando` (15 min)
+  useEffect(() => {
+    if (!solicitud || enViaje) {
+      setSegundosParaExpirar(null);
+      return;
+    }
+
+    const limiteMs = solicitud.expira_en
+      ? new Date(solicitud.expira_en).getTime()
+      : new Date(solicitud.created_at).getTime() + 15 * 60 * 1000;
+    if (Number.isNaN(limiteMs)) return;
+
+    let expirando = false;
+    const actualizar = () => {
+      const rest = Math.max(0, Math.floor((limiteMs - Date.now()) / 1000));
+      setSegundosParaExpirar(rest);
+      if (rest === 0 && !expirando) {
+        expirando = true;
+        void viajesRepository
+          .cancelarSolicitud(solicitud.id, {
+            canceladoPor: 'pasajero',
+            motivo: 'Expirada automáticamente tras 15 minutos sin ofertas aceptadas.',
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            setSolicitud(null);
+            setOfertas([]);
+            toast.advertencia(
+              'Solicitud expirada',
+              'Pasaron 15 minutos sin aceptar una oferta. Puedes intentar nuevamente con otra tarifa.',
+            );
+          });
+      }
+    };
+
+    actualizar();
+    const timer = setInterval(actualizar, 1000);
+    return () => clearInterval(timer);
+  }, [solicitud, enViaje]);
+
+  // Sincronización en tiempo real del enlace público de seguimiento si el pasajero ya lo compartió
+  useEffect(() => {
+    if (!viajeAceptado) {
+      tokenSeguimientoRef.current = null;
+      setUrlSeguimientoVivo(null);
+      return;
+    }
+    if (!tokenSeguimientoRef.current) return;
+
+    void seguridadRepository
+      .crearOActualizarSeguimiento({
+        tokenExistente: tokenSeguimientoRef.current,
+        viaje: viajeAceptado,
+        pasajeroNombre: perfil?.nombre ?? 'Pasajero Haku Ride',
+        conductorNombre: perfilConductor?.nombre ?? 'Conductor asignado',
+        conductorVehiculo: perfilConductor?.vehiculo,
+        conductorCoords: coordsConductor,
+      })
+      .catch(() => undefined);
+  }, [
+    viajeAceptado?.id,
+    viajeAceptado?.estado,
+    coordsConductor?.latitude,
+    coordsConductor?.longitude,
+    perfil?.nombre,
+    perfilConductor?.nombre,
+    perfilConductor?.vehiculo,
+  ]);
+
+  const lugaresFavoritos = useMemo<LugarFavorito[]>(
+    () => (Array.isArray(perfil?.lugares_favoritos) ? perfil.lugares_favoritos : []),
+    [perfil?.lugares_favoritos],
+  );
+
+  async function guardarDestinoComoFavorito(etiqueta: string, tipo: LugarFavorito['tipo']) {
+    if (!destinoCoords || !perfil) return;
+    const nuevo: LugarFavorito = {
+      id: `fav_${Date.now()}`,
+      etiqueta,
+      direccion: textoDestinoActual || formatearReferenciaHuancavelica(destinoCoords),
+      latitude: destinoCoords.latitude,
+      longitude: destinoCoords.longitude,
+      tipo,
+    };
+    const filtrados = lugaresFavoritos.filter(
+      (l) => l.etiqueta.toLowerCase() !== etiqueta.toLowerCase(),
+    );
+    try {
+      const actualizados = await authRepository.guardarLugaresFavoritos([
+        nuevo,
+        ...filtrados,
+      ]);
+      setPerfil({ ...perfil, lugares_favoritos: actualizados });
+      toast.exito('Lugar guardado', `"${etiqueta}" agregado a tus destinos favoritos.`);
+    } catch (e) {
+      toast.error(
+        'No se pudo guardar',
+        e instanceof Error ? e.message : 'Intenta nuevamente.',
+      );
+    }
+  }
+
+  function abrirMenuGuardarFavorito() {
+    if (!destinoCoords) return;
+    const nombreSugerido = (textoDestinoActual.split(',')[0] || 'Favorito').slice(0, 22);
+    dialog.mostrar({
+      tipo: 'info',
+      icono: 'estrella',
+      titulo: 'Guardar en Favoritos',
+      mensaje: `¿Con qué etiqueta deseas guardar "${textoDestinoActual}" para pedir taxi en 2 toques?`,
+      botones: [
+        {
+          texto: 'Casa',
+          variante: 'primario',
+          onPress: () => void guardarDestinoComoFavorito('Casa', 'casa'),
+        },
+        {
+          texto: 'Trabajo',
+          variante: 'secundario',
+          onPress: () => void guardarDestinoComoFavorito('Trabajo', 'trabajo'),
+        },
+        {
+          texto: nombreSugerido,
+          variante: 'secundario',
+          onPress: () => void guardarDestinoComoFavorito(nombreSugerido, 'otro'),
+        },
+      ],
+    });
+  }
+
+  function seleccionarFavorito(fav: LugarFavorito) {
+    const punto: Coordenadas = { latitude: fav.latitude, longitude: fav.longitude };
+    setDestinoCoords(punto);
+    setDestinoDireccion(fav.direccion);
+    setCentroMapa(punto);
+    setModoSeleccion('destino');
+    setError(null);
+    setMensaje(null);
+    if (originCoords) {
+      ajustarRutaEnMapa(originCoords, punto);
+      const totalSugerido = calcularTarifaParaRuta(originCoords, punto);
+      setTarifa(totalSugerido.toFixed(2));
+    } else {
+      moverCamaraA(punto);
+    }
+  }
+
   async function compartirRutaViaje() {
     if (!viajeAceptado) return;
     const orig =
@@ -937,9 +1092,27 @@ export default function PantallaMapa() {
     const dest =
       viajeAceptado.destino_direccion ??
       `${viajeAceptado.destino_lat.toFixed(4)}, ${viajeAceptado.destino_lng.toFixed(4)}`;
+
+    let linkSeguimiento = urlSeguimientoVivo;
+    try {
+      const res = await seguridadRepository.crearOActualizarSeguimiento({
+        tokenExistente: tokenSeguimientoRef.current,
+        viaje: viajeAceptado,
+        pasajeroNombre: perfil?.nombre ?? 'Pasajero Haku Ride',
+        conductorNombre: perfilConductor?.nombre ?? 'Conductor asignado',
+        conductorVehiculo: perfilConductor?.vehiculo,
+        conductorCoords: coordsConductor,
+      });
+      tokenSeguimientoRef.current = res.token;
+      linkSeguimiento = res.urlPublica;
+      setUrlSeguimientoVivo(res.urlPublica);
+    } catch {
+      // Fallback directo a Google Maps si falla escritura temporal
+    }
+
     const linkMaps = `https://www.google.com/maps/dir/?api=1&origin=${viajeAceptado.origen_lat},${viajeAceptado.origen_lng}&destination=${viajeAceptado.destino_lat},${viajeAceptado.destino_lng}`;
     await Share.share({
-      message: `Estoy viajando con Haku Ride.\nConductor: ${perfilConductor?.nombre ?? 'Asignado'} (${perfilConductor?.vehiculo ?? 'Vehículo'})\nOrigen: ${orig}\nDestino: ${dest}\nSeguir ruta: ${linkMaps}`,
+      message: `Estoy viajando con Haku Ride.\nConductor: ${perfilConductor?.nombre ?? 'Asignado'} (${perfilConductor?.vehiculo ?? 'Vehículo'})\nOrigen: ${orig}\nDestino: ${dest}\n${linkSeguimiento ? `Seguimiento en vivo: ${linkSeguimiento}\n` : ''}Ver ruta en Maps: ${linkMaps}`,
     });
   }
 
@@ -1423,13 +1596,37 @@ export default function PantallaMapa() {
                     </View>
                   </View>
 
-                  {/* Destinos frecuentes de Huancavelica */}
+                  {/* Favoritos guardados + Destinos frecuentes de Huancavelica */}
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
                     contentContainerStyle={styles.listaChipsDestinos}
                     style={styles.scrollDestinos}
                   >
+                    {lugaresFavoritos.map((fav) => (
+                      <Pressable
+                        key={fav.id}
+                        onPress={() => seleccionarFavorito(fav)}
+                        style={({ pressed }) => [
+                          styles.chipDestino,
+                          styles.chipFavorito,
+                          pressed && styles.chipDestinoPresionado,
+                        ]}
+                      >
+                        <Icono
+                          nombre={
+                            fav.tipo === 'casa'
+                              ? 'casa'
+                              : fav.tipo === 'trabajo'
+                                ? 'maletin'
+                                : 'estrella'
+                          }
+                          size={12}
+                          color={colores.primario}
+                        />
+                        <Text style={styles.textoChipFavorito}>{fav.etiqueta}</Text>
+                      </Pressable>
+                    ))}
                     {DESTINOS_FRECUENTES_HVCA.map((lugar) => (
                       <Pressable
                         key={lugar.id}
@@ -1497,20 +1694,29 @@ export default function PantallaMapa() {
                     </View>
                   </View>
 
-                  {/* Resumen de distancia vial y tarifa sugerida */}
+                  {/* Resumen de distancia vial, guardar favorito y tarifa sugerida */}
                   {tarifaSugerida !== null && distanciaMostradaKm !== null ? (
                     <View style={styles.filaResumenTarifa}>
                       <Text style={styles.metaRuta}>
                         {distanciaMostradaKm.toFixed(1)} km · ~{duracionMostradaMin} min
                       </Text>
-                      <Pressable
-                        style={styles.chipSugerida}
-                        onPress={() => setTarifa(tarifaSugerida.toFixed(2))}
-                      >
-                        <Text style={styles.textoChipSugerida}>
-                          Sugerida: S/ {tarifaSugerida.toFixed(2)}
-                        </Text>
-                      </Pressable>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Pressable
+                          style={styles.chipGuardarFav}
+                          onPress={abrirMenuGuardarFavorito}
+                        >
+                          <Icono nombre="estrella" size={12} color={colores.primario} />
+                          <Text style={styles.textoGuardarFav}>Favorito</Text>
+                        </Pressable>
+                        <Pressable
+                          style={styles.chipSugerida}
+                          onPress={() => setTarifa(tarifaSugerida.toFixed(2))}
+                        >
+                          <Text style={styles.textoChipSugerida}>
+                            Sugerida: S/ {tarifaSugerida.toFixed(2)}
+                          </Text>
+                        </Pressable>
+                      </View>
                     </View>
                   ) : null}
 
@@ -1600,7 +1806,15 @@ export default function PantallaMapa() {
                 <View style={styles.cabeceraBuscando}>
                   <View style={styles.filaTituloBuscando}>
                     <ActivityIndicator size="small" color={colores.primario} />
-                    <Text style={styles.buscando}>Buscando conductores...</Text>
+                    <View>
+                      <Text style={styles.buscando}>Buscando conductores...</Text>
+                      {segundosParaExpirar !== null ? (
+                        <Text style={styles.subtextoExpiracion}>
+                          Expira en {String(Math.floor(segundosParaExpirar / 60)).padStart(2, '0')}:
+                          {String(segundosParaExpirar % 60).padStart(2, '0')}
+                        </Text>
+                      ) : null}
+                    </View>
                   </View>
                   <View style={styles.filaPrecioPagoBuscando}>
                     <BadgeMetodoPago metodo={solicitud.metodo_pago} compacto />
@@ -1804,18 +2018,36 @@ export default function PantallaMapa() {
               </View>
             ) : null}
 
-            <Text
-              style={[
-                styles.viajeTitulo,
-                viajeAceptado.estado === 'cancelada' && styles.viajeTituloCancelado,
-              ]}
-            >
-              {viajeAceptado.estado === 'completado'
-                ? '¡Llegaste a tu destino!'
-                : viajeAceptado.estado === 'cancelada'
-                  ? 'Viaje cancelado'
-                  : etiquetaCortaEstado(viajeAceptado.estado)}
-            </Text>
+            <View style={styles.filaTituloViajeSos}>
+              <Text
+                style={[
+                  styles.viajeTitulo,
+                  viajeAceptado.estado === 'cancelada' && styles.viajeTituloCancelado,
+                ]}
+              >
+                {viajeAceptado.estado === 'completado'
+                  ? '¡Llegaste a tu destino!'
+                  : viajeAceptado.estado === 'cancelada'
+                    ? 'Viaje cancelado'
+                    : etiquetaCortaEstado(viajeAceptado.estado)}
+              </Text>
+              {userId &&
+              viajeAceptado.estado !== 'completado' &&
+              viajeAceptado.estado !== 'cancelada' ? (
+                <BotonSosModal
+                  solicitudId={viajeAceptado.id}
+                  usuarioId={userId}
+                  usuarioRol="pasajero"
+                  usuarioNombre={perfil?.nombre ?? 'Pasajero Haku Ride'}
+                  usuarioTelefono={perfil?.telefono}
+                  contraparteNombre={perfilConductor?.nombre}
+                  vehiculo={perfilConductor?.vehiculo}
+                  coords={coords ?? puntoOrigenMapa}
+                  direccion={origenDireccion}
+                  urlSeguimiento={urlSeguimientoVivo}
+                />
+              ) : null}
+            </View>
             <Text style={styles.viajeEstado}>
               {viajeAceptado.estado === 'cancelada' &&
               viajeAceptado.cancelado_por === 'conductor'
@@ -2841,6 +3073,45 @@ const styles = StyleSheet.create({
   },
   bloqueTemporizador: {
     marginBottom: 10,
+  },
+  chipFavorito: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colores.primarioSuave,
+    borderColor: '#DDD6FE',
+  },
+  textoChipFavorito: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colores.primario,
+  },
+  chipGuardarFav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: radios.pill,
+    backgroundColor: colores.primarioSuave,
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+  },
+  textoGuardarFav: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colores.primario,
+  },
+  subtextoExpiracion: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colores.textoSuave,
+  },
+  filaTituloViajeSos: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   botonLlamar: {
     backgroundColor: colores.secundarioSuave,

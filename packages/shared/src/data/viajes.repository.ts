@@ -29,7 +29,9 @@ const COLECCION_OFERTAS = 'ofertas_conductores';
 const COLECCION_PERFILES = 'perfiles';
 const COLECCION_CALIFICACIONES = 'calificaciones_viaje';
 const COLECCION_CONFIGURACION = 'configuracion_plataforma';
+const COLECCION_MOVIMIENTOS = 'movimientos_billetera';
 const DOC_TARIFAS = 'tarifas';
+const MINUTOS_EXPIRACION_SOLICITUD = 15;
 
 const TRANSICIONES_PERMITIDAS: Record<SolicitudEstado, SolicitudEnProgreso[]> = {
   buscando: ['aceptado'],
@@ -138,7 +140,11 @@ export const viajesRepository = {
       throw new Error('El precio inicial debe ser un monto válido mayor a 0.');
     }
 
-    const ahora = new Date().toISOString();
+    const ahoraDate = new Date();
+    const ahora = ahoraDate.toISOString();
+    const expiraEn = new Date(
+      ahoraDate.getTime() + MINUTOS_EXPIRACION_SOLICITUD * 60 * 1000,
+    ).toISOString();
     const metodoPago: MetodoPago = extras?.metodo_pago ?? 'efectivo';
     const data: Omit<SolicitudViaje, 'id'> = {
       pasajero_id: pasajeroId,
@@ -155,6 +161,7 @@ export const viajesRepository = {
       estado: 'buscando',
       conductor_id: null,
       precio_final: null,
+      expira_en: expiraEn,
       created_at: ahora,
     };
 
@@ -309,6 +316,7 @@ export const viajesRepository = {
     nuevoEstado: SolicitudEnProgreso,
   ): Promise<SolicitudViaje> {
     const docRef = doc(db, COLECCION_SOLICITUDES, solicitudId);
+    const tarifasRef = doc(db, COLECCION_CONFIGURACION, DOC_TARIFAS);
 
     return runTransaction(db, async (transaction) => {
       const snap = await transaction.get(docRef);
@@ -329,6 +337,69 @@ export const viajesRepository = {
         throw new Error(
           `Transición de estado no permitida (${actual.estado} → ${nuevoEstado}).`,
         );
+      }
+
+      if (nuevoEstado === 'completado' && actual.conductor_id) {
+        const perfilConductorRef = doc(db, COLECCION_PERFILES, actual.conductor_id);
+        const movimientoRef = doc(db, COLECCION_MOVIMIENTOS, `com_${solicitudId}`);
+
+        const [tarifasSnap, conductorSnap, movSnap] = await Promise.all([
+          transaction.get(tarifasRef),
+          transaction.get(perfilConductorRef),
+          transaction.get(movimientoRef),
+        ]);
+
+        const config = normalizarConfiguracionTarifas(
+          tarifasSnap.exists()
+            ? (tarifasSnap.data() as Partial<ConfiguracionTarifas>)
+            : null,
+        );
+        const precioCobrado = Number(actual.precio_final ?? actual.precio_inicial ?? 0);
+        const comisionPct = config.comision_porcentaje;
+        const comisionMonto =
+          Math.round(precioCobrado * (comisionPct / 100) * 100) / 100;
+
+        const updatesCompletado: Partial<SolicitudViaje> = {
+          estado: 'completado',
+          comision_porcentaje: comisionPct,
+          comision_monto: comisionMonto,
+        };
+        transaction.update(docRef, updatesCompletado);
+
+        if (conductorSnap.exists() && !movSnap.exists() && comisionMonto > 0) {
+          const perfilData = conductorSnap.data() as Profile;
+          const saldoPrevio =
+            typeof perfilData.saldo_comisiones === 'number' &&
+            Number.isFinite(perfilData.saldo_comisiones)
+              ? perfilData.saldo_comisiones
+              : 0;
+          const saldoResultante =
+            Math.round((saldoPrevio - comisionMonto) * 100) / 100;
+          const ahora = new Date().toISOString();
+
+          transaction.update(perfilConductorRef, {
+            saldo_comisiones: saldoResultante,
+            updated_at: ahora,
+          });
+
+          transaction.set(movimientoRef, {
+            conductor_id: actual.conductor_id,
+            tipo: 'comision_viaje',
+            monto: -comisionMonto,
+            saldo_resultante: saldoResultante,
+            solicitud_id: solicitudId,
+            descripcion: `Comisión ${comisionPct}% de viaje #${solicitudId.slice(0, 6)} (S/ ${precioCobrado.toFixed(2)})`,
+            metodo_recarga: null,
+            registrado_por: actual.conductor_id,
+            created_at: ahora,
+          });
+        }
+
+        return {
+          id: snap.id,
+          ...actual,
+          ...updatesCompletado,
+        };
       }
 
       const updates: Partial<SolicitudViaje> = {

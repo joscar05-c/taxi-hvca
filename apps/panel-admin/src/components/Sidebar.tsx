@@ -1,8 +1,9 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import {
   LayoutDashboard,
   Users,
@@ -11,22 +12,38 @@ import {
   Settings,
   LogOut,
   Radio,
+  ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
 
+import { db } from '../lib/firebase';
 import { useAuth } from '../lib/authContext';
 import { LogoHakuWeb } from './LogoHakuWeb';
 
 export function Sidebar() {
   const pathname = usePathname();
   const { user, profile, logout } = useAuth();
+  const [sosActivas, setSosActivas] = useState(0);
+
+  useEffect(() => {
+    const q = query(
+      collection(db, 'alertas_sos'),
+      where('estado', '==', 'activa'),
+    );
+    return onSnapshot(
+      q,
+      (snap) => setSosActivas(snap.size),
+      () => undefined,
+    );
+  }, []);
 
   const navItems = [
-    { href: '/admin', label: 'Panel General', icon: LayoutDashboard },
-    { href: '/admin/usuarios', label: 'Usuarios y Perfiles', icon: Users },
-    { href: '/admin/viajes', label: 'Viajes en Vivo', icon: Car },
-    { href: '/admin/ofertas', label: 'Ofertas Conductores', icon: BadgeDollarSign },
-    { href: '/admin/configuracion', label: 'Configuración', icon: Settings },
+    { href: '/admin', label: 'Panel General', icon: LayoutDashboard, badge: 0 },
+    { href: '/admin/usuarios', label: 'Usuarios y Perfiles', icon: Users, badge: 0 },
+    { href: '/admin/viajes', label: 'Viajes en Vivo', icon: Car, badge: 0 },
+    { href: '/admin/ofertas', label: 'Ofertas Conductores', icon: BadgeDollarSign, badge: 0 },
+    { href: '/admin/sos', label: 'Emergencias SOS', icon: ShieldAlert, badge: sosActivas },
+    { href: '/admin/configuracion', label: 'Configuración', icon: Settings, badge: 0 },
   ];
 
   return (
@@ -76,10 +93,19 @@ export function Sidebar() {
             >
               <Icon
                 className={`h-5 w-5 transition-transform duration-200 ${
-                  isActive ? 'text-[#FACC15] scale-110' : 'text-violet-300/60'
+                  isActive
+                    ? 'text-[#FACC15] scale-110'
+                    : item.badge > 0
+                      ? 'text-rose-400 animate-pulse'
+                      : 'text-violet-300/60'
                 }`}
               />
-              {item.label}
+              <span className="flex-1">{item.label}</span>
+              {item.badge > 0 ? (
+                <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white animate-pulse">
+                  {item.badge}
+                </span>
+              ) : null}
             </Link>
           );
         })}

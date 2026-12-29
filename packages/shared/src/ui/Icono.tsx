@@ -5,6 +5,8 @@ import {
   ArrowRight,
   Banknote,
   Bell,
+  Briefcase,
+  Camera,
   Car,
   CarFront,
   CarTaxiFront,
@@ -20,7 +22,10 @@ import {
   FileText,
   Flag,
   Handshake,
+  Heart,
+  Home,
   IdCard,
+  Image as ImageIcon,
   Info,
   LocateFixed,
   Lock,
@@ -39,12 +44,14 @@ import {
   Route,
   Search,
   Send,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Smartphone,
   Star,
   User,
   Wallet,
+  WifiOff,
   X,
   XCircle,
   Zap,
@@ -101,7 +108,14 @@ export type NombreIcono =
   | 'enviar'
   | 'qr'
   | 'smartphone'
-  | 'billetera';
+  | 'billetera'
+  | 'camara'
+  | 'imagen'
+  | 'wifiOff'
+  | 'corazon'
+  | 'casa'
+  | 'maletin'
+  | 'sos';
 
 export interface IconoProps {
   nombre: NombreIcono;
@@ -161,6 +175,13 @@ const MAPA_ICONOS: Record<NombreIcono, LucideIcon> = {
   qr: QrCode,
   smartphone: Smartphone,
   billetera: Wallet,
+  camara: Camera,
+  imagen: ImageIcon,
+  wifiOff: WifiOff,
+  corazon: Heart,
+  casa: Home,
+  maletin: Briefcase,
+  sos: ShieldAlert,
 };
 
 /**

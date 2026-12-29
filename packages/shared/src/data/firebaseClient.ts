@@ -8,6 +8,7 @@ import {
 // @ts-expect-error Firebase JS SDK exports getReactNativePersistence in react-native entrypoint
 import { getReactNativePersistence } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
 import { getFirebaseEnvVars } from './firebase';
 
@@ -42,3 +43,4 @@ try {
 
 export const auth: Auth = authInstance;
 export const db: Firestore = getFirestore(app);
+export const storage: FirebaseStorage = getStorage(app);

@@ -118,6 +118,98 @@ export function obtenerInfoMetodoPago(metodo?: MetodoPago | null): InfoMetodoPag
   return METODOS_PAGO.find((m) => m.id === metodo) ?? METODOS_PAGO[0]!;
 }
 
+export type TipoDocumentoKyc =
+  | 'dni'
+  | 'licencia'
+  | 'soat'
+  | 'vehiculo'
+  | 'selfie';
+
+export interface DocumentoKycFoto {
+  tipo: TipoDocumentoKyc;
+  url: string;
+  storage_path?: string | null;
+  origen?: 'storage' | 'firestore';
+  updated_at: string;
+}
+
+export const DOCUMENTOS_KYC_ITEMS: readonly {
+  tipo: TipoDocumentoKyc;
+  titulo: string;
+  subtitulo: string;
+}[] = [
+  { tipo: 'dni', titulo: 'Foto de DNI', subtitulo: 'Anverso legible' },
+  { tipo: 'licencia', titulo: 'Licencia (Brevete)', subtitulo: 'Vigente y clara' },
+  { tipo: 'soat', titulo: 'Póliza SOAT', subtitulo: 'Certificado vigente' },
+  { tipo: 'vehiculo', titulo: 'Vehículo y Placa', subtitulo: 'Frontal con placa visible' },
+  { tipo: 'selfie', titulo: 'Selfie del Conductor', subtitulo: 'Rostro descubierto' },
+] as const;
+
+export interface LugarFavorito {
+  id: string;
+  etiqueta: string;
+  direccion: string;
+  latitude: number;
+  longitude: number;
+  tipo?: 'casa' | 'trabajo' | 'otro';
+}
+
+/** Alerta de emergencia SOS enviada durante un viaje activo (`alertas_sos`). */
+export interface AlertaSos {
+  id: string;
+  solicitud_id: string;
+  usuario_id: string;
+  usuario_rol: UserRole;
+  usuario_nombre: string;
+  usuario_telefono?: string | null;
+  contraparte_nombre?: string | null;
+  vehiculo?: string | null;
+  lat: number | null;
+  lng: number | null;
+  direccion?: string | null;
+  estado: 'activa' | 'en_atencion' | 'resuelta';
+  notas_admin?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Seguimiento público compartido por enlace (`seguimientos_viaje/{token}`). */
+export interface SeguimientoPublicoViaje {
+  id: string;
+  solicitud_id: string;
+  pasajero_nombre: string;
+  conductor_nombre: string;
+  conductor_vehiculo?: string | null;
+  origen_lat: number;
+  origen_lng: number;
+  destino_lat: number;
+  destino_lng: number;
+  origen_direccion?: string | null;
+  destino_direccion?: string | null;
+  conductor_lat?: number | null;
+  conductor_lng?: number | null;
+  estado: SolicitudEstado;
+  metodo_pago?: MetodoPago;
+  precio: number;
+  activo: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Movimiento en la billetera de comisiones del conductor (`movimientos_billetera`). */
+export interface MovimientoBilletera {
+  id: string;
+  conductor_id: string;
+  tipo: 'comision_viaje' | 'recarga' | 'ajuste';
+  monto: number;
+  saldo_resultante: number;
+  solicitud_id?: string | null;
+  descripcion: string;
+  metodo_recarga?: MetodoPago | null;
+  registrado_por?: string | null;
+  created_at: string;
+}
+
 /**
  * Perfil de usuario en Cloud Firestore (`perfiles/{uid}`).
  * El campo `id` se vincula 1:1 con el UID de Firebase Authentication.
@@ -144,6 +236,8 @@ export type Profile = {
   licencia_conductor?: string | null;
   soat_conductor?: string | null;
   estado_documentos?: EstadoDocumentosConductor;
+  saldo_comisiones?: number;
+  lugares_favoritos?: LugarFavorito[];
   push_token?: string | null;
   push_token_updated_at?: string | null;
   created_at: string;
@@ -205,6 +299,9 @@ export type SolicitudViaje = {
   conductor_id: string | null;
   precio_final: number | null;
   llegada_origen_at?: string | null;
+  expira_en?: string | null;
+  comision_porcentaje?: number | null;
+  comision_monto?: number | null;
   calificacion_conductor?: number | null;
   calificacion_pasajero?: number | null;
   comentario_calificacion?: string | null;

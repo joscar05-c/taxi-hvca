@@ -1,0 +1,22 @@
+{
+  "name": "haku-ride-functions",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloud Functions v2 para Haku Ride (notificaciones push FCM, alertas SOS y expiración automática de viajes).",
+  "engines": {
+    "node": "20"
+  },
+  "main": "lib/index.js",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "deploy": "firebase deploy --only functions"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.2.0",
+    "firebase-functions": "^6.3.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0"
+  }
+}

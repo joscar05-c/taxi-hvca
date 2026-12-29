@@ -6,25 +6,31 @@ import {
   doc,
   getDocs,
   onSnapshot,
+  runTransaction,
   updateDoc,
 } from 'firebase/firestore';
 import {
+  Camera,
   Car,
   Edit2,
   Filter,
   Phone,
+  PlusCircle,
   Save,
   Search,
   ShieldCheck,
   Star,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 
 import { db } from '@/lib/firebase';
 import {
   tieneRol,
+  type DocumentoKycFoto,
   type EstadoDocumentosConductor,
+  type MetodoPago,
   type Profile,
   type UserRole,
 } from '@/lib/types';
@@ -55,6 +61,17 @@ export default function UsuariosPage() {
     useState<EstadoDocumentosConductor>('pendiente');
   const [guardando, setGuardando] = useState(false);
 
+  // Evidencia fotográfica KYC del conductor en edición + lightbox
+  const [fotosKycEditar, setFotosKycEditar] = useState<DocumentoKycFoto[]>([]);
+  const [fotoLightbox, setFotoLightbox] = useState<DocumentoKycFoto | null>(null);
+
+  // Modal de recarga de billetera de comisiones
+  const [conductorRecarga, setConductorRecarga] = useState<Profile | null>(null);
+  const [montoRecarga, setMontoRecarga] = useState('20');
+  const [metodoRecarga, setMetodoRecarga] = useState<MetodoPago>('yape');
+  const [notaRecarga, setNotaRecarga] = useState('');
+  const [procesandoRecarga, setProcesandoRecarga] = useState(false);
+
   const aplicarPerfiles = useCallback((docs: Profile[]) => {
     setUsuarios(docs);
     setUsuarioEditar((actual) => {
@@ -82,6 +99,74 @@ export default function UsuariosPage() {
 
     return () => unsub();
   }, [aplicarPerfiles]);
+
+  useEffect(() => {
+    if (!usuarioEditar?.id) {
+      setFotosKycEditar([]);
+      return;
+    }
+    const colRef = collection(db, 'perfiles', usuarioEditar.id, 'documentos_kyc');
+    return onSnapshot(colRef, (snap) => {
+      const lista: DocumentoKycFoto[] = [];
+      snap.forEach((d) => lista.push(d.data() as DocumentoKycFoto));
+      setFotosKycEditar(lista);
+    });
+  }, [usuarioEditar?.id]);
+
+  async function confirmarRecargaBilletera(e: React.FormEvent) {
+    e.preventDefault();
+    if (!conductorRecarga) return;
+    const montoNum = parseFloat(montoRecarga.replace(',', '.'));
+    if (!Number.isFinite(montoNum) || montoNum <= 0) {
+      alert('Ingresa un monto de recarga válido mayor a 0.');
+      return;
+    }
+
+    setProcesandoRecarga(true);
+    try {
+      const perfilRef = doc(db, 'perfiles', conductorRecarga.id);
+      const movRef = doc(collection(db, 'movimientos_billetera'));
+      const ahora = new Date().toISOString();
+
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(perfilRef);
+        if (!snap.exists()) throw new Error('Perfil de conductor no encontrado.');
+        const actual = snap.data() as Profile;
+        const saldoPrevio =
+          typeof actual.saldo_comisiones === 'number'
+            ? actual.saldo_comisiones
+            : 0;
+        const saldoNuevo = Math.round((saldoPrevio + montoNum) * 100) / 100;
+
+        tx.update(perfilRef, {
+          saldo_comisiones: saldoNuevo,
+          updated_at: ahora,
+        });
+
+        tx.set(movRef, {
+          conductor_id: conductorRecarga.id,
+          tipo: 'recarga',
+          monto: Math.round(montoNum * 100) / 100,
+          saldo_resultante: saldoNuevo,
+          solicitud_id: null,
+          descripcion:
+            notaRecarga.trim() ||
+            `Recarga de billetera vía ${metodoRecarga.toUpperCase()}`,
+          metodo_recarga: metodoRecarga,
+          registrado_por: 'admin',
+          created_at: ahora,
+        });
+      });
+
+      setConductorRecarga(null);
+      setMontoRecarga('20');
+      setNotaRecarga('');
+    } catch (err: any) {
+      alert('Error al registrar recarga: ' + err.message);
+    } finally {
+      setProcesandoRecarga(false);
+    }
+  }
 
   function abrirEdicion(u: Profile) {
     setUsuarioEditar(u);
@@ -335,6 +420,20 @@ export default function UsuariosPage() {
                         <Star className="h-3.5 w-3.5 fill-current" />
                         <span>{u.calificacion_promedio.toFixed(1)}</span>
                       </div>
+                      {tieneRol(u, 'conductor') ? (
+                        <div className="mt-1 flex items-center gap-1 text-[11px] font-bold">
+                          <Wallet className="h-3 w-3 text-violet-300" />
+                          <span
+                            className={
+                              (u.saldo_comisiones ?? 0) < 0
+                                ? 'text-rose-400'
+                                : 'text-emerald-400'
+                            }
+                          >
+                            S/ {(u.saldo_comisiones ?? 0).toFixed(2)}
+                          </span>
+                        </div>
+                      ) : null}
                     </td>
 
                     <td className="py-4">
@@ -348,13 +447,24 @@ export default function UsuariosPage() {
                     </td>
 
                     <td className="py-4 text-right pr-4">
-                      <button
-                        onClick={() => abrirEdicion(u)}
-                        className="rounded-lg p-2 text-gray-400 hover:bg-emerald-500/20 hover:text-emerald-400 transition-colors"
-                        title="Editar Usuario"
-                      >
-                        <Edit2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center justify-end gap-1">
+                        {tieneRol(u, 'conductor') ? (
+                          <button
+                            onClick={() => setConductorRecarga(u)}
+                            className="rounded-lg p-2 text-violet-300 hover:bg-violet-500/20 hover:text-violet-200 transition-colors"
+                            title="Recargar Billetera de Comisiones"
+                          >
+                            <PlusCircle className="h-4 w-4" />
+                          </button>
+                        ) : null}
+                        <button
+                          onClick={() => abrirEdicion(u)}
+                          className="rounded-lg p-2 text-gray-400 hover:bg-emerald-500/20 hover:text-emerald-400 transition-colors"
+                          title="Editar Usuario"
+                        >
+                          <Edit2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -530,6 +640,39 @@ export default function UsuariosPage() {
                       </select>
                     </div>
                   </div>
+
+                  {/* Galería de fotos KYC subidas por el conductor */}
+                  <div className="pt-2 border-t border-gray-800/80">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2 flex items-center gap-1.5">
+                      <Camera className="h-3.5 w-3.5 text-emerald-400" />
+                      Evidencia Fotográfica KYC ({fotosKycEditar.length}/5)
+                    </p>
+                    {fotosKycEditar.length === 0 ? (
+                      <p className="text-xs text-gray-500 italic">
+                        El conductor aún no ha subido fotografías de sus documentos.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                        {fotosKycEditar.map((foto) => (
+                          <button
+                            key={foto.tipo}
+                            type="button"
+                            onClick={() => setFotoLightbox(foto)}
+                            className="group relative overflow-hidden rounded-xl border border-gray-700 hover:border-emerald-400 bg-gray-950 aspect-square"
+                          >
+                            <img
+                              src={foto.url}
+                              alt={foto.tipo}
+                              className="h-full w-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                            <span className="absolute bottom-0 inset-x-0 bg-black/75 py-0.5 text-[9px] font-bold uppercase text-white text-center">
+                              {foto.tipo}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -554,6 +697,136 @@ export default function UsuariosPage() {
           </div>
         </div>
       )}
+      {/* Modal Lightbox para ampliar foto KYC */}
+      {fotoLightbox ? (
+        <div
+          onClick={() => setFotoLightbox(null)}
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/85 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-2xl w-full rounded-2xl bg-gray-950 border border-gray-700 p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-bold uppercase text-white">
+                Documento KYC: {fotoLightbox.tipo}
+              </p>
+              <button
+                onClick={() => setFotoLightbox(null)}
+                className="rounded-lg p-1 text-gray-400 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <img
+              src={fotoLightbox.url}
+              alt={fotoLightbox.tipo}
+              className="max-h-[70vh] w-full object-contain rounded-xl bg-black"
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {/* Modal de Recarga de Billetera de Comisiones */}
+      {conductorRecarga ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+          <div className="glass-panel w-full max-w-md rounded-3xl p-6 shadow-2xl border border-gray-700">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-800">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <Wallet className="h-5 w-5 text-violet-400" />
+                Recargar Saldo · {conductorRecarga.nombre}
+              </h3>
+              <button
+                onClick={() => setConductorRecarga(null)}
+                className="rounded-lg p-1 text-gray-400 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => void confirmarRecargaBilletera(e)}
+              className="mt-4 space-y-4"
+            >
+              <div className="rounded-xl bg-gray-900/70 border border-gray-800 p-3 flex items-center justify-between text-xs">
+                <span className="text-gray-400">Saldo actual:</span>
+                <span
+                  className={`font-extrabold text-sm ${
+                    (conductorRecarga.saldo_comisiones ?? 0) < 0
+                      ? 'text-rose-400'
+                      : 'text-emerald-400'
+                  }`}
+                >
+                  S/ {(conductorRecarga.saldo_comisiones ?? 0).toFixed(2)}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase text-gray-400 mb-1">
+                    Monto a abonar (S/)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.50"
+                    min="1"
+                    required
+                    value={montoRecarga}
+                    onChange={(e) => setMontoRecarga(e.target.value)}
+                    className="w-full rounded-xl bg-gray-900 border border-gray-800 px-3 py-2 text-sm text-white focus:border-violet-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold uppercase text-gray-400 mb-1">
+                    Medio de pago
+                  </label>
+                  <select
+                    value={metodoRecarga}
+                    onChange={(e) =>
+                      setMetodoRecarga(e.target.value as MetodoPago)
+                    }
+                    className="w-full rounded-xl bg-gray-900 border border-gray-800 px-3 py-2 text-sm text-white focus:border-violet-500 focus:outline-none"
+                  >
+                    <option value="yape">Yape</option>
+                    <option value="plin">Plin</option>
+                    <option value="efectivo">Efectivo</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold uppercase text-gray-400 mb-1">
+                  Referencia / Nota (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={notaRecarga}
+                  onChange={(e) => setNotaRecarga(e.target.value)}
+                  placeholder="Ej. Yape op #49281"
+                  className="w-full rounded-xl bg-gray-900 border border-gray-800 px-3 py-2 text-xs text-white focus:border-violet-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-gray-800">
+                <button
+                  type="button"
+                  onClick={() => setConductorRecarga(null)}
+                  className="rounded-xl px-4 py-2 text-xs font-semibold text-gray-400 hover:text-white"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={procesandoRecarga}
+                  className="rounded-xl bg-violet-600 hover:bg-violet-500 px-5 py-2 text-xs font-bold text-white disabled:opacity-50"
+                >
+                  {procesandoRecarga ? 'Abonando...' : 'Confirmar Recarga'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
     </AuthGuard>
   );
 }

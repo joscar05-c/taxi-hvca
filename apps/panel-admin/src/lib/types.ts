@@ -19,6 +19,74 @@ export type EstadoDocumentosConductor =
   | 'aprobado'
   | 'rechazado';
 
+export type TipoDocumentoKyc =
+  | 'dni'
+  | 'licencia'
+  | 'soat'
+  | 'vehiculo'
+  | 'selfie';
+
+export interface DocumentoKycFoto {
+  tipo: TipoDocumentoKyc;
+  url: string;
+  storage_path?: string | null;
+  origen?: 'storage' | 'firestore';
+  updated_at: string;
+}
+
+export interface AlertaSos {
+  id: string;
+  solicitud_id: string;
+  usuario_id: string;
+  usuario_rol: 'pasajero' | 'conductor';
+  usuario_nombre: string;
+  usuario_telefono?: string | null;
+  contraparte_nombre?: string | null;
+  vehiculo?: string | null;
+  lat: number | null;
+  lng: number | null;
+  direccion?: string | null;
+  estado: 'activa' | 'en_atencion' | 'resuelta';
+  notas_admin?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SeguimientoPublicoViaje {
+  id: string;
+  solicitud_id: string;
+  pasajero_nombre: string;
+  conductor_nombre: string;
+  conductor_vehiculo?: string | null;
+  origen_lat: number;
+  origen_lng: number;
+  destino_lat: number;
+  destino_lng: number;
+  origen_direccion?: string | null;
+  destino_direccion?: string | null;
+  conductor_lat?: number | null;
+  conductor_lng?: number | null;
+  estado: SolicitudEstado;
+  metodo_pago?: MetodoPago;
+  precio: number;
+  activo: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MovimientoBilletera {
+  id: string;
+  conductor_id: string;
+  tipo: 'comision_viaje' | 'recarga' | 'ajuste';
+  monto: number;
+  saldo_resultante: number;
+  solicitud_id?: string | null;
+  descripcion: string;
+  metodo_recarga?: MetodoPago | null;
+  registrado_por?: string | null;
+  created_at: string;
+}
+
 export interface Profile {
   id: string;
   rol: UserRole;
@@ -41,6 +109,7 @@ export interface Profile {
   licencia_conductor?: string | null;
   soat_conductor?: string | null;
   estado_documentos?: EstadoDocumentosConductor;
+  saldo_comisiones?: number;
   created_at: string;
   updated_at: string;
 }
@@ -61,6 +130,9 @@ export interface SolicitudViaje {
   conductor_id: string | null;
   precio_final: number | null;
   llegada_origen_at?: string | null;
+  expira_en?: string | null;
+  comision_porcentaje?: number | null;
+  comision_monto?: number | null;
   calificacion_conductor?: number | null;
   calificacion_pasajero?: number | null;
   comentario_calificacion?: string | null;

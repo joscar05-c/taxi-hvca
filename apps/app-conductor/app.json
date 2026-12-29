@@ -34,7 +34,8 @@
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_LOCATION",
         "POST_NOTIFICATIONS",
-        "VIBRATE"
+        "VIBRATE",
+        "CAMERA"
       ],
       "adaptiveIcon": {
         "backgroundColor": "#6D28D9",
@@ -65,6 +66,13 @@
         {
           "color": "#6D28D9",
           "defaultChannel": "haku_viajes_urgente"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Necesitamos acceso a tu cámara para fotografiar tus documentos de conductor (DNI, licencia, SOAT y vehículo).",
+          "photosPermission": "Necesitamos acceso a tus fotos para subir tus documentos de verificación KYC."
         }
       ],
       "@react-native-firebase/app",

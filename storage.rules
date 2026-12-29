@@ -1,0 +1,27 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        firestore.exists(/databases/(default)/documents/perfiles/$(request.auth.uid)) &&
+        firestore.get(/databases/(default)/documents/perfiles/$(request.auth.uid)).data.rol == 'admin';
+    }
+
+    // Documentos KYC de conductores: solo el propio conductor (máx 5 MB imagen) o admin
+    match /kyc_conductores/{userId}/{fileName} {
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      allow write: if isAuthenticated() &&
+        (request.auth.uid == userId || isAdmin()) &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/.*');
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

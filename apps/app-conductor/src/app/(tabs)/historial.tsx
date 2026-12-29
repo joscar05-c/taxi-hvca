@@ -14,6 +14,7 @@ import {
   BadgeMetodoPago,
   Icono,
   RutaVisual,
+  billeteraRepository,
   colores,
   formatearReferenciaHuancavelica,
   radios,
@@ -21,6 +22,7 @@ import {
   useAuthStore,
   useToast,
   viajesRepository,
+  type MovimientoBilletera,
   type SolicitudEstado,
   type SolicitudViaje,
 } from '@hvca/shared';
@@ -45,9 +47,11 @@ function etiquetaEstado(estado: SolicitudEstado): { texto: string; bg: string; f
 
 export default function PantallaHistorialConductor() {
   const insets = useSafeAreaInsets();
-  const { session } = useAuthStore();
+  const { session, perfil } = useAuthStore();
   const toast = useToast();
   const [viajes, setViajes] = useState<SolicitudViaje[]>([]);
+  const [movimientos, setMovimientos] = useState<MovimientoBilletera[]>([]);
+  const [mostrarMovimientos, setMostrarMovimientos] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [calificandoId, setCalificandoId] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<FiltroHistorial>('todos');
@@ -57,7 +61,7 @@ export default function PantallaHistorialConductor() {
   useEffect(() => {
     if (!userId) return;
     setCargando(true);
-    return viajesRepository.suscribirHistorialViajes(
+    const unsubViajes = viajesRepository.suscribirHistorialViajes(
       userId,
       'conductor',
       (lista) => {
@@ -68,7 +72,18 @@ export default function PantallaHistorialConductor() {
         setCargando(false);
       },
     );
+    const unsubMovs = billeteraRepository.suscribirMovimientosConductor(
+      userId,
+      setMovimientos,
+    );
+    return () => {
+      unsubViajes();
+      unsubMovs();
+    };
   }, [userId]);
+
+  const saldoComisiones =
+    typeof perfil?.saldo_comisiones === 'number' ? perfil.saldo_comisiones : 0;
 
   const resumen = useMemo(() => {
     const completados = viajes.filter((v) => v.estado === 'completado');
@@ -153,6 +168,70 @@ export default function PantallaHistorialConductor() {
             <Text style={styles.etiquetaResumen}>Ingresos Totales</Text>
           </View>
         </View>
+
+        {/* Tarjeta de Billetera de Comisiones */}
+        <Pressable
+          onPress={() => setMostrarMovimientos((prev) => !prev)}
+          style={styles.cardBilletera}
+        >
+          <View style={styles.filaBilleteraTop}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icono nombre="billetera" size={16} color={colores.acento} />
+              <Text style={styles.tituloBilletera}>Billetera de Comisiones</Text>
+            </View>
+            <Text
+              style={[
+                styles.valorBilletera,
+                saldoComisiones < 0 && styles.valorBilleteraDeuda,
+              ]}
+            >
+              S/ {saldoComisiones.toFixed(2)}
+            </Text>
+          </View>
+          <Text style={styles.subtituloBilletera}>
+            {saldoComisiones < 0
+              ? `Saldo por liquidar · Recarga vía Yape/Plin con Haku Ride Admin (${movimientos.length} mov.)`
+              : `Saldo disponible a favor · Toca para ${mostrarMovimientos ? 'ocultar' : 'ver'} movimientos (${movimientos.length})`}
+          </Text>
+
+          {mostrarMovimientos ? (
+            <View style={styles.listaMovimientos}>
+              {movimientos.length === 0 ? (
+                <Text style={styles.textoMovVacio}>
+                  Aún no hay movimientos de comisiones o recargas.
+                </Text>
+              ) : (
+                movimientos.slice(0, 8).map((mov) => (
+                  <View key={mov.id} style={styles.filaMovimiento}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.descMovimiento} numberOfLines={1}>
+                        {mov.descripcion}
+                      </Text>
+                      <Text style={styles.fechaMovimiento}>
+                        {new Date(mov.created_at).toLocaleString('es-PE', {
+                          day: '2-digit',
+                          month: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[
+                        styles.montoMovimiento,
+                        mov.monto >= 0
+                          ? styles.montoPositivo
+                          : styles.montoNegativo,
+                      ]}
+                    >
+                      {mov.monto >= 0 ? '+' : ''}S/ {mov.monto.toFixed(2)}
+                    </Text>
+                  </View>
+                ))
+              )}
+            </View>
+          ) : null}
+        </Pressable>
 
         <View style={styles.filaFiltros}>
           {opcionesFiltro.map((op) => {
@@ -499,5 +578,75 @@ const styles = StyleSheet.create({
   },
   botonEstrella: {
     padding: 3,
+  },
+  cardBilletera: {
+    marginTop: 10,
+    backgroundColor: 'rgba(109, 40, 217, 0.25)',
+    borderRadius: radios.md,
+    borderWidth: 1,
+    borderColor: 'rgba(250, 204, 21, 0.35)',
+    padding: 12,
+  },
+  filaBilleteraTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  tituloBilletera: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  valorBilletera: {
+    fontSize: 17,
+    fontWeight: '900',
+    color: '#86EFAC',
+  },
+  valorBilleteraDeuda: {
+    color: '#FCA5A5',
+  },
+  subtituloBilletera: {
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.82)',
+    marginTop: 4,
+  },
+  listaMovimientos: {
+    marginTop: 10,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.16)',
+    gap: 8,
+  },
+  textoMovVacio: {
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.72)',
+    textAlign: 'center',
+    paddingVertical: 4,
+  },
+  filaMovimiento: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  descMovimiento: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  fechaMovimiento: {
+    fontSize: 10,
+    color: 'rgba(255,255,255,0.68)',
+  },
+  montoMovimiento: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  montoPositivo: {
+    color: '#86EFAC',
+  },
+  montoNegativo: {
+    color: '#FCA5A5',
   },
 });

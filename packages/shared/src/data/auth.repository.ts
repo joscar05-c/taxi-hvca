@@ -18,7 +18,13 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 
-import { tieneRol, type Profile, type RiderStatus, type UserRole } from '../domain/types';
+import {
+  tieneRol,
+  type LugarFavorito,
+  type Profile,
+  type RiderStatus,
+  type UserRole,
+} from '../domain/types';
 import {
   crearErrorConCodigo,
   extraerCodigoErrorFirebase,
@@ -782,5 +788,26 @@ export const authRepository = {
       push_token_updated_at: ahora,
       updated_at: ahora,
     });
+  },
+
+  async guardarLugaresFavoritos(lugares: LugarFavorito[]): Promise<LugarFavorito[]> {
+    const user = auth.currentUser;
+    if (!user) throw new Error('Sesión no iniciada.');
+
+    const limpios = lugares.slice(0, 8).map((l) => ({
+      id: l.id,
+      etiqueta: l.etiqueta.trim().slice(0, 32),
+      direccion: l.direccion.trim().slice(0, 140),
+      latitude: l.latitude,
+      longitude: l.longitude,
+      tipo: l.tipo ?? 'otro',
+    }));
+
+    const docRef = doc(db, COLECCION_PERFILES, user.uid);
+    await updateDoc(docRef, {
+      lugares_favoritos: limpios,
+      updated_at: new Date().toISOString(),
+    });
+    return limpios;
   },
 };

@@ -160,9 +160,9 @@ service cloud.firestore {
         )
       );
 
-      // Actualización: impide escalada de privilegios (cambio de rol/id/calificación propia/aprobación KYC),
+      // Actualización: impide escalada de privilegios (cambio de rol/id/calificación propia/aprobación KYC/inflar saldo),
       // soporta Cuenta Única Multi-Rol (`roles` en ['pasajero', 'conductor']) y permite actualizar
-      // la calificación promedio al evaluar un viaje.
+      // la calificación promedio al evaluar un viaje o descontar comisión al completar un viaje.
       allow update: if isAdmin() || (
         isOwner(userId) &&
         request.resource.data.id == resource.data.id &&
@@ -170,6 +170,14 @@ service cloud.firestore {
         request.resource.data.rol in ['pasajero', 'conductor'] &&
         request.resource.data.calificacion_promedio == resource.data.calificacion_promedio &&
         request.resource.data.created_at == resource.data.created_at &&
+        (
+          request.resource.data.get('saldo_comisiones', 0) == resource.data.get('saldo_comisiones', 0) ||
+          (
+            hasRole('conductor') &&
+            request.resource.data.get('saldo_comisiones', 0) is number &&
+            request.resource.data.get('saldo_comisiones', 0) <= resource.data.get('saldo_comisiones', 0)
+          )
+        ) &&
         (
           request.resource.data.get('roles', null) == resource.data.get('roles', null) ||
           (
@@ -229,6 +237,20 @@ service cloud.firestore {
       );
 
       allow delete: if isAdmin();
+
+      // 1.1 Documentos fotográficos KYC del conductor (solo dueño o admin)
+      match /documentos_kyc/{tipoDoc} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isAdmin() || (
+          isOwner(userId) &&
+          tipoDoc in ['dni', 'licencia', 'soat', 'vehiculo', 'selfie'] &&
+          request.resource.data.tipo == tipoDoc &&
+          request.resource.data.url is string &&
+          request.resource.data.url.size() > 10 &&
+          request.resource.data.updated_at is string
+        );
+        allow delete: if isOwner(userId) || isAdmin();
+      }
     }
 
     // 2. Solicitudes de viaje
@@ -262,6 +284,11 @@ service cloud.firestore {
         (
           !('metodo_pago' in request.resource.data) ||
           request.resource.data.metodo_pago in ['efectivo', 'yape', 'plin']
+        ) &&
+        (
+          !('expira_en' in request.resource.data) ||
+          request.resource.data.expira_en == null ||
+          request.resource.data.expira_en is string
         )
       );
 
@@ -307,6 +334,16 @@ service cloud.firestore {
                 request.resource.data.estado == 'en_punto_recojo' &&
                 request.resource.data.llegada_origen_at is string &&
                 request.resource.data.llegada_origen_at.size() > 0
+              ) ||
+              (
+                request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'comision_porcentaje', 'comision_monto']) &&
+                resource.data.estado == 'en_curso' &&
+                request.resource.data.estado == 'completado' &&
+                request.resource.data.comision_porcentaje is number &&
+                request.resource.data.comision_porcentaje >= 0 &&
+                request.resource.data.comision_porcentaje <= 100 &&
+                request.resource.data.comision_monto is number &&
+                request.resource.data.comision_monto >= 0
               )
             )
           ) ||
@@ -541,6 +578,62 @@ service cloud.firestore {
         isAuthenticated() &&
         resource.data.uid == request.auth.uid
       );
+    }
+
+    // 9. Alertas de emergencia SOS durante un viaje activo
+    match /alertas_sos/{alertaId} {
+      allow get: if isAuthenticated() && (
+        isAdmin() || resource.data.usuario_id == request.auth.uid
+      );
+      allow list: if isAdmin();
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.usuario_id == request.auth.uid &&
+        request.resource.data.usuario_rol in ['pasajero', 'conductor'] &&
+        request.resource.data.estado == 'activa' &&
+        request.resource.data.created_at is string;
+
+      allow update, delete: if isAdmin();
+    }
+
+    // 10. Enlaces públicos de seguimiento en vivo por token aleatorio (sin enumeración)
+    match /seguimientos_viaje/{token} {
+      allow get: if true;
+      allow list: if isAdmin();
+
+      allow create, update: if isAdmin() || (
+        isAuthenticated() &&
+        request.resource.data.solicitud_id is string &&
+        exists(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)) &&
+        (
+          get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.pasajero_id == request.auth.uid ||
+          get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.conductor_id == request.auth.uid
+        )
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // 11. Movimientos de billetera y liquidación de comisiones de conductores
+    match /movimientos_billetera/{movId} {
+      allow read: if isAuthenticated() && (
+        isAdmin() || resource.data.conductor_id == request.auth.uid
+      );
+
+      allow create: if isAdmin() || (
+        isAuthenticated() &&
+        hasRole('conductor') &&
+        request.resource.data.conductor_id == request.auth.uid &&
+        request.resource.data.tipo == 'comision_viaje' &&
+        request.resource.data.monto is number &&
+        request.resource.data.monto <= 0 &&
+        request.resource.data.solicitud_id is string &&
+        movId == 'com_' + request.resource.data.solicitud_id &&
+        exists(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)) &&
+        get(/databases/$(database)/documents/solicitudes_viaje/$(request.resource.data.solicitud_id)).data.conductor_id == request.auth.uid
+      );
+
+      allow update, delete: if isAdmin();
     }
 
     // Bloqueo explícito por defecto para cualquier otra colección o subcolección no declarada

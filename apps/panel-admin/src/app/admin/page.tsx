@@ -18,11 +18,17 @@ import {
   Car,
   CheckCircle2,
   ExternalLink,
+  ShieldAlert,
   Users,
 } from 'lucide-react';
 
 import { db } from '@/lib/firebase';
-import { tieneRol, type Profile, type SolicitudViaje } from '@/lib/types';
+import {
+  tieneRol,
+  type AlertaSos,
+  type Profile,
+  type SolicitudViaje,
+} from '@/lib/types';
 import { useRealtimeSync } from '@/lib/useRealtimeSync';
 import { AuthGuard } from '@/components/AuthGuard';
 import { Header } from '@/components/Header';
@@ -32,6 +38,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 export default function DashboardAdminPage() {
   const [usuarios, setUsuarios] = useState<Profile[]>([]);
   const [solicitudes, setSolicitudes] = useState<SolicitudViaje[]>([]);
+  const [alertasSos, setAlertasSos] = useState<AlertaSos[]>([]);
   const [cargando, setCargando] = useState(true);
 
   const refrescarSilencioso = useCallback(async () => {
@@ -81,9 +88,16 @@ export default function DashboardAdminPage() {
       setCargando(false);
     });
 
+    const unsubSos = onSnapshot(collection(db, 'alertas_sos'), (snap) => {
+      const docs: AlertaSos[] = [];
+      snap.forEach((d) => docs.push({ id: d.id, ...d.data() } as AlertaSos));
+      setAlertasSos(docs.filter((a) => a.estado === 'activa'));
+    });
+
     return () => {
       unsubPerfiles();
       unsubViajes();
+      unsubSos();
     };
   }, []);
 
@@ -107,6 +121,7 @@ export default function DashboardAdminPage() {
       s.estado === 'buscando' ||
       s.estado === 'aceptado' ||
       s.estado === 'en_camino_origen' ||
+      s.estado === 'en_punto_recojo' ||
       s.estado === 'en_curso',
   ).length;
 
@@ -115,6 +130,10 @@ export default function DashboardAdminPage() {
   const volumenEstimado = solicitudes
     .filter((s) => s.estado === 'completado' && s.precio_final)
     .reduce((acc, curr) => acc + (curr.precio_final || 0), 0);
+
+  const comisionesGeneradas = solicitudes
+    .filter((s) => s.estado === 'completado' && typeof s.comision_monto === 'number')
+    .reduce((acc, curr) => acc + (curr.comision_monto || 0), 0);
 
   async function cancelarViaje(id: string) {
     if (!confirm('¿Seguro que deseas cancelar este viaje como administrador?')) return;
@@ -134,6 +153,27 @@ export default function DashboardAdminPage() {
         title="Panel General"
         subtitle="Monitoreo operativo y métricas de la plataforma en tiempo real"
       />
+
+      {alertasSos.length > 0 ? (
+        <Link
+          href="/admin/sos"
+          className="mb-6 flex items-center justify-between rounded-2xl bg-rose-600/20 hover:bg-rose-600/30 border border-rose-500/50 p-4 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <ShieldAlert className="h-6 w-6 text-rose-400 animate-pulse" />
+            <div>
+              <p className="text-sm font-extrabold text-white">
+                🚨 {alertasSos.length} alerta{alertasSos.length > 1 ? 's' : ''} SOS activa
+                {alertasSos.length > 1 ? 's' : ''} ahora mismo
+              </p>
+              <p className="text-xs text-rose-200">
+                Haz clic aquí para abrir el Centro de Emergencias SOS y ver el GPS en vivo.
+              </p>
+            </div>
+          </div>
+          <ExternalLink className="h-4 w-4 text-rose-300" />
+        </Link>
+      ) : null}
 
       {/* Grid de Métricas Principales */}
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8">
@@ -176,7 +216,7 @@ export default function DashboardAdminPage() {
           icon={<CheckCircle2 className="h-6 w-6 text-teal-400" />}
           change={`S/ ${volumenEstimado.toFixed(2)}`}
           trend="up"
-          subtext="Volumen completado"
+          subtext={`Comisiones: S/ ${comisionesGeneradas.toFixed(2)}`}
           accentColor="from-teal-500/20 to-cyan-500/5"
         />
       </div>

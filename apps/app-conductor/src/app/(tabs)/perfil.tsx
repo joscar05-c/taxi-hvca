@@ -1,21 +1,27 @@
 import { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
+  Image,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { Redirect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
+  DOCUMENTOS_KYC_ITEMS,
   Icono,
   Input,
   SeccionVerificacionTelefono,
   TarjetaCambioApp,
   authRepository,
   colores,
+  kycRepository,
   radios,
   sombras,
   traducirErrorFirebaseAuth,
@@ -23,7 +29,9 @@ import {
   useDialog,
   useToast,
   validarDocumentosConductor,
+  type DocumentoKycFoto,
   type NombreIcono,
+  type TipoDocumentoKyc,
 } from '@hvca/shared';
 
 export default function PantallaPerfilConductor() {
@@ -40,6 +48,18 @@ export default function PantallaPerfilConductor() {
   const [guardandoDocs, setGuardandoDocs] = useState(false);
   const [errorDocs, setErrorDocs] = useState<string | null>(null);
   const [exitoDocs, setExitoDocs] = useState<string | null>(null);
+  const [fotosKyc, setFotosKyc] = useState<
+    Partial<Record<TipoDocumentoKyc, DocumentoKycFoto>>
+  >({});
+  const [subiendoFotoTipo, setSubiendoFotoTipo] =
+    useState<TipoDocumentoKyc | null>(null);
+
+  const userId = session?.user?.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    return kycRepository.suscribirFotosKyc(userId, setFotosKyc);
+  }, [userId]);
 
   useEffect(() => {
     if (perfil?.vehiculo) setVehiculo(perfil.vehiculo);
@@ -99,6 +119,87 @@ export default function PantallaPerfilConductor() {
     } finally {
       setGuardandoDocs(false);
     }
+  }
+
+  async function seleccionarFotoKyc(
+    tipo: TipoDocumentoKyc,
+    origen: 'camara' | 'galeria',
+  ) {
+    if (!userId) return;
+    setErrorDocs(null);
+
+    try {
+      const permiso =
+        origen === 'camara'
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permiso.granted) {
+        toast.advertencia(
+          'Permiso requerido',
+          origen === 'camara'
+            ? 'Autoriza el acceso a la cámara para fotografiar tus documentos.'
+            : 'Autoriza el acceso a tu galería para adjuntar la foto.',
+        );
+        return;
+      }
+
+      const opciones: ImagePicker.ImagePickerOptions = {
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.45,
+        base64: true,
+      };
+
+      const res =
+        origen === 'camara'
+          ? await ImagePicker.launchCameraAsync(opciones)
+          : await ImagePicker.launchImageLibraryAsync(opciones);
+
+      if (res.canceled || !res.assets?.[0]?.uri) return;
+      const asset = res.assets[0];
+
+      setSubiendoFotoTipo(tipo);
+      await kycRepository.subirFotoDocumento({
+        uid: userId,
+        tipo,
+        uri: asset.uri,
+        base64: asset.base64,
+      });
+      toast.exito(
+        'Foto cargada',
+        'El documento fotográfico quedó registrado para revisión del administrador.',
+      );
+    } catch (e) {
+      setErrorDocs(
+        e instanceof Error
+          ? e.message
+          : 'No se pudo subir la fotografía del documento.',
+      );
+    } finally {
+      setSubiendoFotoTipo(null);
+    }
+  }
+
+  function abrirOpcionesFotoKyc(tipo: TipoDocumentoKyc, titulo: string) {
+    dialog.mostrar({
+      tipo: 'info',
+      icono: 'camara',
+      titulo,
+      mensaje: 'Elige cómo deseas cargar la fotografía de este documento:',
+      botones: [
+        {
+          texto: 'Tomar foto',
+          variante: 'primario',
+          onPress: () => void seleccionarFotoKyc(tipo, 'camara'),
+        },
+        {
+          texto: 'Galería',
+          variante: 'secundario',
+          onPress: () => void seleccionarFotoKyc(tipo, 'galeria'),
+        },
+      ],
+    });
   }
 
   function handleCerrarSesion() {
@@ -360,6 +461,73 @@ export default function PantallaPerfilConductor() {
               cargando={guardandoDocs}
               estilo={styles.botonDocs}
             />
+
+            {/* Evidencia fotográfica KYC */}
+            <View style={styles.bloqueFotosKyc}>
+              <View style={styles.cabeceraFotosKyc}>
+                <Icono nombre="camara" size={16} color={colores.primario} />
+                <Text style={styles.tituloFotosKyc}>
+                  Fotos de Verificación ({Object.keys(fotosKyc).length}/
+                  {DOCUMENTOS_KYC_ITEMS.length})
+                </Text>
+              </View>
+              <Text style={styles.subtituloFotosKyc}>
+                Adjunta fotos nítidas para acelerar la aprobación en el Panel Admin.
+              </Text>
+
+              <View style={styles.gridFotosKyc}>
+                {DOCUMENTOS_KYC_ITEMS.map((item) => {
+                  const foto = fotosKyc[item.tipo];
+                  const subiendo = subiendoFotoTipo === item.tipo;
+                  return (
+                    <Pressable
+                      key={item.tipo}
+                      disabled={Boolean(subiendoFotoTipo)}
+                      onPress={() => abrirOpcionesFotoKyc(item.tipo, item.titulo)}
+                      style={({ pressed }) => [
+                        styles.tarjetaFotoKyc,
+                        foto && styles.tarjetaFotoKycOk,
+                        pressed && { opacity: 0.82 },
+                      ]}
+                    >
+                      {subiendo ? (
+                        <View style={styles.previewPlaceholder}>
+                          <ActivityIndicator size="small" color={colores.primario} />
+                        </View>
+                      ) : foto?.url ? (
+                        <Image
+                          source={{ uri: foto.url }}
+                          style={styles.previewFotoKyc}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <View style={styles.previewPlaceholder}>
+                          <Icono nombre="camara" size={20} color={colores.textoSuave} />
+                        </View>
+                      )}
+                      <View style={styles.infoFotoKyc}>
+                        <Text style={styles.tituloItemFoto} numberOfLines={1}>
+                          {item.titulo}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.estadoItemFoto,
+                            foto && styles.estadoItemFotoOk,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {subiendo
+                            ? 'Subiendo...'
+                            : foto
+                              ? 'Cargada · Toca para cambiar'
+                              : item.subtitulo}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
           </View>
 
           {/* Validación Telefónica Obligatoria */}
@@ -639,5 +807,78 @@ const styles = StyleSheet.create({
   },
   botonSalir: {
     marginTop: 12,
+  },
+  bloqueFotosKyc: {
+    marginTop: 18,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: colores.bordeSuave,
+  },
+  cabeceraFotosKyc: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  tituloFotosKyc: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colores.texto,
+  },
+  subtituloFotosKyc: {
+    fontSize: 12,
+    color: colores.textoSuave,
+    marginTop: 3,
+    marginBottom: 10,
+  },
+  gridFotosKyc: {
+    gap: 8,
+  },
+  tarjetaFotoKyc: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 8,
+    borderRadius: radios.md,
+    borderWidth: 1,
+    borderColor: colores.borde,
+    backgroundColor: colores.superficie,
+  },
+  tarjetaFotoKycOk: {
+    borderColor: colores.exitoBorde,
+    backgroundColor: '#F0FDF4',
+  },
+  previewFotoKyc: {
+    width: 52,
+    height: 44,
+    borderRadius: radios.sm,
+    backgroundColor: colores.bordeSuave,
+  },
+  previewPlaceholder: {
+    width: 52,
+    height: 44,
+    borderRadius: radios.sm,
+    backgroundColor: colores.superficieSecundaria,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colores.borde,
+  },
+  infoFotoKyc: {
+    flex: 1,
+  },
+  tituloItemFoto: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colores.texto,
+  },
+  estadoItemFoto: {
+    fontSize: 11,
+    color: colores.textoSuave,
+    marginTop: 2,
+  },
+  estadoItemFotoOk: {
+    color: colores.exitoOscuro,
+    fontWeight: '700',
   },
 });

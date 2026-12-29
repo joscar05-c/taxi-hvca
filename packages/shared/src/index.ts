@@ -3,11 +3,14 @@ export * from './domain/types';
 export * from './domain/fare';
 
 // Capa de datos (repositorios y cliente Firebase)
-export { app, auth, db, firebaseConfig } from './data/firebaseClient';
+export { app, auth, db, firebaseConfig, storage } from './data/firebaseClient';
 export { getFirebaseEnvVars } from './data/firebase';
 export type { FirebaseEnvVars } from './data/firebase';
 export { authRepository, normalizarTelefonoPeruE164 } from './data/auth.repository';
+export { billeteraRepository } from './data/billetera.repository';
 export { chatRepository } from './data/chat.repository';
+export { kycRepository } from './data/kyc.repository';
+export { seguridadRepository } from './data/seguridad.repository';
 export { viajesRepository } from './data/viajes.repository';
 
 // Utilidades
@@ -75,6 +78,9 @@ export type {
   BadgeMetodoPagoProps,
   SelectorMetodoPagoProps,
 } from './ui/BadgeMetodoPago';
+export { BannerOffline } from './ui/BannerOffline';
+export { BotonSosModal } from './ui/BotonSosModal';
+export type { BotonSosModalProps } from './ui/BotonSosModal';
 export { Button } from './ui/Button';
 export type { ButtonProps } from './ui/Button';
 export { BotonGoogle } from './ui/BotonGoogle';

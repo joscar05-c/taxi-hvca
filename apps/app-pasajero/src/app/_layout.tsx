@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import {
+  BannerOffline,
   HakuFeedbackProvider,
   LogoHaku,
   colores,
@@ -40,6 +41,7 @@ export default function RootLayout() {
   return (
     <HakuFeedbackProvider>
       <StatusBar style="dark" />
+      <BannerOffline />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="login" />

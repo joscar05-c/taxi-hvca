@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   BadgeMetodoPago,
+  BotonSosModal,
   Button,
   ChatViajeModal,
   HUANCAVELICA_CENTRO,
@@ -530,10 +531,22 @@ export default function PantallaInicio() {
   const solicitudesPendientesRef = useRef<Map<string, SolicitudViaje>>(new Map());
   const ubicacionRef = useRef(ubicacionConductor);
 
+  const solicitudEstaExpirada = useCallback((sol: SolicitudViaje): boolean => {
+    const limite = sol.expira_en
+      ? new Date(sol.expira_en).getTime()
+      : new Date(sol.created_at).getTime() + 15 * 60 * 1000;
+    if (Number.isNaN(limite)) return false;
+    return Date.now() > limite;
+  }, []);
+
   const recalcularCercanas = useCallback((pos: Coordenadas | null) => {
     if (!pos) return;
     const filtradas: SolicitudCercana[] = [];
-    solicitudesPendientesRef.current.forEach((solicitud) => {
+    solicitudesPendientesRef.current.forEach((solicitud, id) => {
+      if (solicitudEstaExpirada(solicitud)) {
+        solicitudesPendientesRef.current.delete(id);
+        return;
+      }
       const distanciaKm = calcularDistanciaHaversine(
         solicitud.origen_lat,
         solicitud.origen_lng,
@@ -546,7 +559,16 @@ export default function PantallaInicio() {
     });
     filtradas.sort((a, b) => a.distanciaKm - b.distanciaKm);
     setSolicitudesCercanas(filtradas);
-  }, []);
+  }, [solicitudEstaExpirada]);
+
+  // Limpieza periódica cada 30 s de solicitudes vencidas en el radar
+  useEffect(() => {
+    if (!isTracking) return;
+    const timer = setInterval(() => {
+      recalcularCercanas(ubicacionRef.current);
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [isTracking, recalcularCercanas]);
 
   useEffect(() => {
     ubicacionRef.current = ubicacionConductor;
@@ -556,6 +578,9 @@ export default function PantallaInicio() {
   const manejarNuevaSolicitud = useCallback((solicitud: SolicitudViaje) => {
     // Anti-autofraude multi-rol: nunca mostrar en el radar una solicitud propia del mismo usuario
     if (sesion?.user.uid && solicitud.pasajero_id === sesion.user.uid) {
+      return;
+    }
+    if (solicitudEstaExpirada(solicitud)) {
       return;
     }
 
@@ -1676,7 +1701,22 @@ export default function PantallaInicio() {
 
               <View style={styles.cabeceraViajeActivo}>
                 <View style={styles.flexUno}>
-                  <Text style={styles.tituloViaje}>Viaje en curso</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={styles.tituloViaje}>Viaje en curso</Text>
+                    {idConductor ? (
+                      <BotonSosModal
+                        solicitudId={viajeActivo.id}
+                        usuarioId={idConductor}
+                        usuarioRol="conductor"
+                        usuarioNombre={perfil?.nombre ?? 'Conductor Haku Ride'}
+                        usuarioTelefono={perfil?.telefono}
+                        contraparteNombre={perfilPasajero?.nombre}
+                        vehiculo={perfil?.vehiculo}
+                        coords={ubicacionConductor}
+                        direccion={direccionConductor}
+                      />
+                    ) : null}
+                  </View>
                   <Text style={styles.subtituloViaje}>
                     {etiquetaEstadoViaje(viajeActivo.estado)}
                   </Text>
