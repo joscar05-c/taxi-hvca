@@ -130,13 +130,13 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: colores.borde,
     borderRadius: radios.md,
-    backgroundColor: colores.superficie,
-    paddingHorizontal: 14,
-    minHeight: 48,
+    backgroundColor: colores.fondo,
+    paddingHorizontal: 15,
+    minHeight: 50,
   },
   cajaEnfocada: {
     borderColor: colores.primario,
-    backgroundColor: colores.fondo,
+    backgroundColor: colores.primarioSuave,
   },
   cajaError: {
     borderColor: colores.peligro,

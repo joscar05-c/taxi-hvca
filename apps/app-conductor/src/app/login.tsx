@@ -1,24 +1,15 @@
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Link, Redirect } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
   BotonGoogle,
-  CabeceraAuth,
   Input,
+  PantallaAuthStitch,
   authRepository,
   colores,
   radios,
-  sombras,
   traducirErrorFirebaseAuth,
   useAuthStore,
   useGoogleLogin,
@@ -27,7 +18,6 @@ import {
 } from '@hvca/shared';
 
 export default function PantallaLogin() {
-  const insets = useSafeAreaInsets();
   const { session, authError, setAuthError } = useAuthStore();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,7 +32,6 @@ export default function PantallaLogin() {
 
   const errorVisible = error || errorGoogle || authError;
 
-  // Si ya hay sesión, el área autenticada lo redirige a la ruta principal.
   if (session) {
     return <Redirect href="/(tabs)/inicio" />;
   }
@@ -80,111 +69,71 @@ export default function PantallaLogin() {
   }
 
   return (
-    <View style={styles.pantalla}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        <ScrollView
-          contentContainerStyle={[
-            styles.scrollContenido,
-            {
-              paddingTop: Math.max(insets.top, 24) + 12,
-              paddingBottom: Math.max(insets.bottom, 24) + 12,
-            },
-          ]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={[styles.tarjeta, sombras.suave]}>
-            <CabeceraAuth
-              rol="conductor"
-              titulo="Inicia sesión"
-              subtitulo="Conéctate en Haku Ride y recibe carreras en tiempo real en Huancavelica."
-            />
+    <PantallaAuthStitch
+      rol="conductor"
+      titulo={'¡Bienvenido,\nConductor!'}
+      subtitulo="Conéctate en Huancavelica y recibe viajes seguros cuando tú quieras"
+    >
+      <Input
+        etiqueta="Correo electrónico"
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        autoComplete="email"
+        placeholder="tucorreo@ejemplo.com"
+        testID="login-email"
+      />
+      <Input
+        etiqueta="Contraseña"
+        value={password}
+        onChangeText={setPassword}
+        esContrasena
+        autoComplete="password"
+        placeholder="••••••••"
+        testID="login-password"
+        contenedorEstilo={styles.campo}
+      />
 
-            <Input
-              etiqueta="Correo electrónico"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoComplete="email"
-              placeholder="tucorreo@ejemplo.com"
-              testID="login-email"
-            />
-            <Input
-              etiqueta="Contraseña"
-              value={password}
-              onChangeText={setPassword}
-              esContrasena
-              autoComplete="password"
-              placeholder="••••••••"
-              testID="login-password"
-              contenedorEstilo={styles.campo}
-            />
+      {errorVisible ? (
+        <View style={styles.bannerError}>
+          <Text style={styles.textoError}>{errorVisible}</Text>
+        </View>
+      ) : null}
 
-            {errorVisible ? (
-              <View style={styles.bannerError}>
-                <Text style={styles.textoError}>{errorVisible}</Text>
-              </View>
-            ) : null}
+      <Button
+        label="Continuar"
+        tamano="lg"
+        onPress={iniciarSesion}
+        cargando={cargando}
+        estilo={styles.boton}
+      />
 
-            <Button
-              label="Entrar"
-              onPress={iniciarSesion}
-              cargando={cargando}
-              estilo={styles.boton}
-            />
+      <View style={styles.separadorContainer}>
+        <View style={styles.linea} />
+        <Text style={styles.textoSeparador}>o continúa con</Text>
+        <View style={styles.linea} />
+      </View>
 
-            <View style={styles.separadorContainer}>
-              <View style={styles.linea} />
-              <Text style={styles.textoSeparador}>o continúa con</Text>
-              <View style={styles.linea} />
-            </View>
+      <BotonGoogle
+        onPress={() => {
+          setAuthError(null);
+          void iniciarConGoogle();
+        }}
+        cargando={cargandoGoogle}
+        label="Continuar con Google"
+      />
 
-            <BotonGoogle
-              onPress={() => {
-                setAuthError(null);
-                void iniciarConGoogle();
-              }}
-              cargando={cargandoGoogle}
-              label="Ingresar con Google"
-            />
-
-            <View style={styles.pieEnlace}>
-              <Text style={styles.textoPie}>¿No tienes cuenta? </Text>
-              <Link href="/registro" style={styles.enlace}>
-                Regístrate
-              </Link>
-            </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
+      <View style={styles.pieEnlace}>
+        <Text style={styles.textoPie}>¿Aún no conduces con nosotros? </Text>
+        <Link href="/registro" style={styles.enlace}>
+          Regístrate
+        </Link>
+      </View>
+    </PantallaAuthStitch>
   );
 }
 
 const styles = StyleSheet.create({
-  pantalla: {
-    flex: 1,
-    backgroundColor: colores.superficie,
-  },
-  flex: { flex: 1 },
-  scrollContenido: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 20,
-    alignItems: 'center',
-  },
-  tarjeta: {
-    width: '100%',
-    maxWidth: 420,
-    backgroundColor: colores.fondo,
-    borderRadius: radios.xl,
-    padding: 22,
-    borderWidth: 1,
-    borderColor: colores.borde,
-  },
   campo: {
     marginTop: 14,
   },
@@ -220,7 +169,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   pieEnlace: {
-    marginTop: 22,
+    marginTop: 20,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
@@ -231,7 +180,7 @@ const styles = StyleSheet.create({
   },
   enlace: {
     fontSize: 14,
-    color: colores.secundario,
+    color: colores.primario,
     fontWeight: '800',
   },
 });

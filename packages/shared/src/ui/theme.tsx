@@ -44,17 +44,17 @@ export const colores = {
   accentSuave: '#FEF9C3',
   accentOscuro: '#92400E',
 
-  // Base (Modo claro) — Humo Claro y tarjetas blancas
+  // Base (Modo claro Stitch "Haku Kinetic") — Lavanda suave y tarjetas blancas
   fondo: '#FFFFFF',
-  superficie: '#F7F8FA',
-  superficieSecundaria: '#EFEFF4',
+  superficie: '#F7F5FF',
+  superficieSecundaria: '#EFEAFF',
 
-  // Texto / Neutro — Zinc Grafito (#18181B)
-  texto: '#18181B',
-  textoSecundario: '#3F3F46',
-  textoSuave: '#71717A',
-  borde: '#E4E4E7',
-  bordeSuave: '#F4F4F5',
+  // Texto / Neutro — Tinta Índigo Profunda (#1E1038)
+  texto: '#1E1038',
+  textoSecundario: '#473B63',
+  textoSuave: '#746A8C',
+  borde: '#E9E3FF',
+  bordeSuave: '#F3EEFF',
 
   // Semánticos
   peligro: '#DC2626',
@@ -72,11 +72,11 @@ export const colores = {
 } as const;
 
 export const radios = {
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
+  sm: 10,
+  md: 16,
+  lg: 20,
+  xl: 26,
+  xxl: 32,
   pill: 999,
 } as const;
 

@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   Button,
+  CabeceraPantallaStitch,
   DOCUMENTOS_KYC_ITEMS,
   Icono,
   Input,
@@ -297,43 +298,37 @@ export default function PantallaPerfilConductor() {
 
   return (
     <View style={styles.pantalla}>
-      <View
-        style={[
-          styles.cabeceraSuperior,
-          { paddingTop: Math.max(insets.top, 16) + 4 },
-        ]}
-      >
-        <Text style={styles.tituloPantalla}>Mi Perfil</Text>
-        <Text style={styles.subtituloPantalla}>
-          Cuenta, vehículo y documentación en Haku Ride
-        </Text>
-      </View>
+      <CabeceraPantallaStitch titulo="Perfil" rol="conductor" />
 
       <ScrollView
         contentContainerStyle={[
           styles.contenido,
-          { paddingBottom: Math.max(insets.bottom, 20) + 16 },
+          { paddingBottom: Math.max(insets.bottom, 20) + 18 },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.columnaCentral}>
-          {/* Cabecera del Conductor */}
+          {/* Cabecera del Conductor fiel a Stitch */}
           <View style={[styles.headerPerfil, sombras.suave]}>
             <View style={styles.avatar}>
               <Text style={styles.textoAvatar}>{iniciales}</Text>
             </View>
 
             <View style={styles.infoUsuario}>
-              <Text style={styles.nombre} numberOfLines={1}>
+              <Text style={styles.nombre} numberOfLines={2}>
                 {perfil?.nombre || 'Conductor Haku Ride'}
               </Text>
               <Text style={styles.email} numberOfLines={1}>
-                {session.user.email || 'Sin correo asociado'}
+                {perfil?.vehiculo || session.user.email || 'Vehículo pendiente'}
               </Text>
-              <View style={styles.badgeRol}>
-                <Text style={styles.textoBadgeRol}>CONDUCTOR OFICIAL</Text>
-              </View>
+            </View>
+
+            <View style={styles.pillRatingStitch}>
+              <Icono nombre="estrella" size={13} color={colores.acentoOscuro} relleno />
+              <Text style={styles.textoRatingStitch}>
+                {(perfil?.calificacion_promedio ?? 5.0).toFixed(2)}
+              </Text>
             </View>
           </View>
 
@@ -619,7 +614,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   nombre: {
-    fontSize: 18,
+    fontSize: 19,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    color: colores.texto,
+    lineHeight: 23,
+  },
+  pillRatingStitch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colores.acentoSuave,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radios.pill,
+  },
+  textoRatingStitch: {
+    fontSize: 13,
     fontWeight: '800',
     color: colores.texto,
   },

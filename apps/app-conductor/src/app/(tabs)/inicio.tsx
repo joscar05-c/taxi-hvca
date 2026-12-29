@@ -23,6 +23,8 @@ import {
   ChatViajeModal,
   HUANCAVELICA_CENTRO,
   Icono,
+  LogoHaku,
+  ModalViajeFinalizadoStitch,
   PUNTOS_SIMULACION_HVCA,
   RutaVisual,
   TemporizadorEspera,
@@ -1311,7 +1313,7 @@ export default function PantallaInicio() {
             </View>
 
             <Pressable
-              onPress={() => router.push('/(tabs)/historial')}
+              onPress={() => router.push('/(tabs)/ganancias')}
               style={({ pressed }) => [
                 styles.pillGanancias,
                 sombras.media,
@@ -1324,6 +1326,35 @@ export default function PantallaInicio() {
               </Text>
             </Pressable>
           </View>
+
+          {/* Banner morado Stitch de navegación durante el viaje activo */}
+          {viajeActivo && distanciaObjetivoViaje ? (
+            <Pressable
+              onPress={abrirNavegacionMaps}
+              style={[
+                styles.bannerNavStitch,
+                { top: Math.max(insets.top, 12) + 56 },
+                sombras.media,
+              ]}
+            >
+              <View style={styles.circuloFlechaNav}>
+                <Icono nombre="navegacion" size={18} color={colores.primario} />
+              </View>
+              <View style={styles.flexUno}>
+                <Text style={styles.tituloNavStitch} numberOfLines={1}>
+                  {distanciaObjetivoViaje.km < 1
+                    ? `En ${Math.round(distanciaObjetivoViaje.km * 1000)} m`
+                    : `${distanciaObjetivoViaje.km.toFixed(1)} km · ${distanciaObjetivoViaje.minutos} min`}
+                </Text>
+                <Text style={styles.subNavStitch} numberOfLines={1}>
+                  {distanciaObjetivoViaje.haciaDestino
+                    ? `Hacia ${viajeActivo.destino_direccion ?? 'el destino'}`
+                    : `Recojo en ${viajeActivo.origen_direccion ?? 'punto de recojo'}`}
+                </Text>
+              </View>
+              <LogoHaku size={30} variante="conductor" />
+            </Pressable>
+          ) : null}
 
           {/* Controles inferiores sobre el mapa: chip discreto simulador (solo dev) + centrar/ruta */}
           <View pointerEvents="box-none" style={styles.hudInferior}>
@@ -2096,6 +2127,61 @@ export default function PantallaInicio() {
           onEnviar={enviarMensajeChat}
         />
       ) : null}
+
+      {viajeParaCalificar && idConductor ? (
+        <ModalViajeFinalizadoStitch
+          visible
+          rol="conductor"
+          precio={Number(
+            viajeParaCalificar.precio_final ?? viajeParaCalificar.precio_inicial,
+          )}
+          metodoPago={viajeParaCalificar.metodo_pago}
+          origen={
+            viajeParaCalificar.origen_direccion ??
+            formatearReferenciaHuancavelica({
+              latitude: viajeParaCalificar.origen_lat,
+              longitude: viajeParaCalificar.origen_lng,
+            })
+          }
+          destino={
+            viajeParaCalificar.destino_direccion ??
+            formatearReferenciaHuancavelica({
+              latitude: viajeParaCalificar.destino_lat,
+              longitude: viajeParaCalificar.destino_lng,
+            })
+          }
+          contraparteNombre={perfilPasajero?.nombre ?? 'Pasajero Haku Ride'}
+          contraparteSubtitulo="Pasajero verificado"
+          enviando={operando}
+          onOmitir={() => setViajeParaCalificar(null)}
+          onEnviarCalificacion={async (estrellas, comentario) => {
+            setOperando(true);
+            try {
+              await viajesRepository.calificarViaje({
+                solicitudId: viajeParaCalificar.id,
+                evaluadorId: idConductor,
+                evaluadoId: viajeParaCalificar.pasajero_id,
+                rolEvaluador: 'conductor',
+                estrellas,
+                comentario,
+              });
+              setEstrellasPasajero(estrellas);
+              setViajeParaCalificar(null);
+              toast.exito(
+                '¡Calificación registrada!',
+                'Listo para recibir tu próxima carrera en Huancavelica.',
+              );
+            } catch (e) {
+              toast.error(
+                'No se pudo calificar',
+                e instanceof Error ? e.message : 'Intenta nuevamente.',
+              );
+            } finally {
+              setOperando(false);
+            }
+          }}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -2128,6 +2214,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  bannerNavStitch: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    backgroundColor: colores.primario,
+    borderRadius: radios.xl,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  circuloFlechaNav: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colores.acento,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tituloNavStitch: {
+    fontSize: 16,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    color: '#FFFFFF',
+  },
+  subNavStitch: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.88)',
+    marginTop: 1,
   },
   pillDireccion: {
     flex: 1,

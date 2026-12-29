@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -58,6 +59,7 @@ export function SeccionVerificacionTelefono({
   const [intentosFallidosOtp, setIntentosFallidosOtp] = useState(0);
 
   const recaptchaWebRef = useRef<RecaptchaVerifier | null>(null);
+  const otpInputRef = useRef<TextInput>(null);
 
   // Temporizador para reenvío de código
   useEffect(() => {
@@ -417,19 +419,48 @@ export function SeccionVerificacionTelefono({
               )}
             </View>
           ) : (
-            /* Paso 2: Ingreso de Código OTP */
+            /* Paso 2: Ingreso de Código OTP con 6 casillas estilo Stitch */
             <View>
               <Text style={styles.labelInput}>Ingresa el código SMS de 6 dígitos</Text>
-              <TextInput
-                style={styles.inputCodigoOtp}
-                placeholder="000000"
-                placeholderTextColor="#9CA3AF"
-                keyboardType="number-pad"
-                maxLength={6}
-                value={codigoOtp}
-                onChangeText={(txt) => setCodigoOtp(txt.replace(/\D/g, ''))}
-                autoFocus
-              />
+              <Pressable
+                onPress={() => otpInputRef.current?.focus()}
+                style={styles.filaCajasOtp}
+                accessibilityLabel="Ingresar código SMS de 6 dígitos"
+              >
+                {Array.from({ length: 6 }).map((_, idx) => {
+                  const digito = codigoOtp[idx] ?? '';
+                  const activa =
+                    idx === codigoOtp.length ||
+                    (codigoOtp.length === 6 && idx === 5);
+                  return (
+                    <View
+                      key={idx}
+                      style={[
+                        styles.cajaDigitoOtp,
+                        Boolean(digito) && styles.cajaDigitoOtpLlena,
+                        activa && styles.cajaDigitoOtpActiva,
+                      ]}
+                    >
+                      {digito ? (
+                        <Text style={styles.textoDigitoOtp}>{digito}</Text>
+                      ) : activa ? (
+                        <View style={styles.cursorOtp} />
+                      ) : null}
+                    </View>
+                  );
+                })}
+                <TextInput
+                  ref={otpInputRef}
+                  style={styles.inputOtpOculto}
+                  keyboardType="number-pad"
+                  textContentType="oneTimeCode"
+                  autoComplete="sms-otp"
+                  maxLength={6}
+                  value={codigoOtp}
+                  onChangeText={(txt) => setCodigoOtp(txt.replace(/\D/g, '').slice(0, 6))}
+                  autoFocus
+                />
+              </Pressable>
 
               <Button
                 label="Validar y Confirmar Teléfono"
@@ -518,6 +549,49 @@ const styles = StyleSheet.create({
   },
   seccionVerificada: {
     paddingVertical: 4,
+  },
+  filaCajasOtp: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 14,
+    position: 'relative',
+  },
+  cajaDigitoOtp: {
+    flex: 1,
+    height: 54,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: colores.borde,
+    backgroundColor: colores.superficie,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cajaDigitoOtpLlena: {
+    backgroundColor: colores.primarioSuave,
+    borderColor: colores.primario,
+  },
+  cajaDigitoOtpActiva: {
+    borderWidth: 2,
+    borderColor: colores.primario,
+    backgroundColor: colores.primarioSuave,
+  },
+  textoDigitoOtp: {
+    fontSize: 22,
+    fontWeight: '900',
+    color: colores.texto,
+  },
+  cursorOtp: {
+    width: 2.5,
+    height: 22,
+    borderRadius: 2,
+    backgroundColor: colores.primario,
+  },
+  inputOtpOculto: {
+    position: 'absolute',
+    opacity: 0.01,
+    width: '100%',
+    height: '100%',
   },
   labelCampo: {
     fontSize: 12,

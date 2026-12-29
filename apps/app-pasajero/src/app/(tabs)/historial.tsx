@@ -12,8 +12,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   BadgeMetodoPago,
+  CabeceraPantallaStitch,
   Icono,
-  RutaVisual,
   colores,
   formatearReferenciaHuancavelica,
   radios,
@@ -21,27 +21,18 @@ import {
   useAuthStore,
   useToast,
   viajesRepository,
-  type SolicitudEstado,
   type SolicitudViaje,
 } from '@hvca/shared';
 
-type FiltroHistorial = 'todos' | 'completado' | 'cancelada';
+type TabFiltro = 'en_curso' | 'completado' | 'cancelada';
 
-function etiquetaEstado(estado: SolicitudEstado): { texto: string; bg: string; fg: string } {
-  switch (estado) {
-    case 'completado':
-      return { texto: 'Completado', bg: colores.exitoSuave, fg: colores.exitoOscuro };
-    case 'cancelada':
-      return { texto: 'Cancelado', bg: colores.peligroSuave, fg: colores.peligroOscuro };
-    case 'buscando':
-      return { texto: 'Buscando', bg: colores.primarioSuave, fg: colores.secundario };
-    case 'aceptado':
-    case 'en_camino_origen':
-    case 'en_punto_recojo':
-    case 'en_curso':
-      return { texto: 'En progreso', bg: colores.acentoSuave, fg: colores.acentoOscuro };
-  }
-}
+const ESTADOS_ACTIVOS = new Set([
+  'buscando',
+  'aceptado',
+  'en_camino_origen',
+  'en_punto_recojo',
+  'en_curso',
+]);
 
 export default function PantallaHistorialPasajero() {
   const insets = useSafeAreaInsets();
@@ -50,7 +41,7 @@ export default function PantallaHistorialPasajero() {
   const [viajes, setViajes] = useState<SolicitudViaje[]>([]);
   const [cargando, setCargando] = useState(true);
   const [calificandoId, setCalificandoId] = useState<string | null>(null);
-  const [filtro, setFiltro] = useState<FiltroHistorial>('todos');
+  const [filtro, setFiltro] = useState<TabFiltro>('completado');
 
   const userId = session?.user?.id;
 
@@ -70,18 +61,10 @@ export default function PantallaHistorialPasajero() {
     );
   }, [userId]);
 
-  const conteos = useMemo(() => {
-    let completado = 0;
-    let cancelada = 0;
-    viajes.forEach((v) => {
-      if (v.estado === 'completado') completado += 1;
-      if (v.estado === 'cancelada') cancelada += 1;
-    });
-    return { todos: viajes.length, completado, cancelada };
-  }, [viajes]);
-
   const viajesFiltrados = useMemo(() => {
-    if (filtro === 'todos') return viajes;
+    if (filtro === 'en_curso') {
+      return viajes.filter((v) => ESTADOS_ACTIVOS.has(v.estado));
+    }
     return viajes.filter((v) => v.estado === filtro);
   }, [viajes, filtro]);
 
@@ -114,67 +97,51 @@ export default function PantallaHistorialPasajero() {
     }
   }
 
-  const opcionesFiltro: Array<{ id: FiltroHistorial; label: string; count: number }> = [
-    { id: 'todos', label: 'Todos', count: conteos.todos },
-    { id: 'completado', label: 'Completados', count: conteos.completado },
-    { id: 'cancelada', label: 'Cancelados', count: conteos.cancelada },
+  const tabs: Array<{ id: TabFiltro; label: string }> = [
+    { id: 'en_curso', label: 'En curso' },
+    { id: 'completado', label: 'Completados' },
+    { id: 'cancelada', label: 'Cancelados' },
   ];
 
   return (
     <View style={styles.contenedor}>
-      <View
-        style={[
-          styles.cabecera,
-          { paddingTop: Math.max(insets.top, 16) + 4 },
-        ]}
-      >
-        <Text style={styles.titulo}>Mis Viajes</Text>
-        <Text style={styles.subtitulo}>
-          Historial en tiempo real de tus viajes en Haku Ride
-        </Text>
-
-        <View style={styles.filaFiltros}>
-          {opcionesFiltro.map((op) => {
-            const activo = filtro === op.id;
+      <CabeceraPantallaStitch titulo="Mis viajes" rol="pasajero">
+        <View style={styles.segmentadoWrap}>
+          {tabs.map((tab) => {
+            const activo = filtro === tab.id;
             return (
               <Pressable
-                key={op.id}
-                onPress={() => setFiltro(op.id)}
-                style={[styles.chipFiltro, activo && styles.chipFiltroActivo]}
+                key={tab.id}
+                onPress={() => setFiltro(tab.id)}
+                style={[styles.segmentoBtn, activo && styles.segmentoBtnActivo]}
               >
                 <Text
                   style={[
-                    styles.textoChipFiltro,
-                    activo && styles.textoChipFiltroActivo,
+                    styles.segmentoTexto,
+                    activo && styles.segmentoTextoActivo,
                   ]}
                 >
-                  {op.label} ({op.count})
+                  {tab.label}
                 </Text>
               </Pressable>
             );
           })}
         </View>
-      </View>
+      </CabeceraPantallaStitch>
 
       {cargando ? (
         <View style={styles.centrado}>
-          <ActivityIndicator size="large" color={colores.secundario} />
-          <Text style={styles.textoVacio}>Cargando tu historial...</Text>
+          <ActivityIndicator size="large" color={colores.primario} />
+          <Text style={styles.textoVacio}>Cargando tus viajes...</Text>
         </View>
       ) : viajesFiltrados.length === 0 ? (
         <View style={styles.centrado}>
           <View style={styles.circuloVacio}>
-            <Icono nombre="taxi" size={32} color={colores.secundario} />
+            <Icono nombre="taxi" size={30} color={colores.primario} />
           </View>
-          <Text style={styles.tituloVacio}>
-            {filtro === 'todos'
-              ? 'Aún no tienes viajes registrados'
-              : 'No hay viajes en esta categoría'}
-          </Text>
+          <Text style={styles.tituloVacio}>Sin viajes en esta sección</Text>
           <Text style={styles.textoVacio}>
-            {filtro === 'todos'
-              ? 'Tus solicitudes y recorridos aparecerán aquí automáticamente.'
-              : 'Prueba seleccionar otro filtro para ver el resto de tus viajes.'}
+            Tus recorridos por Huancavelica aparecerán aquí automáticamente.
           </Text>
         </View>
       ) : (
@@ -186,7 +153,6 @@ export default function PantallaHistorialPasajero() {
           showsVerticalScrollIndicator={false}
         >
           {viajesFiltrados.map((v) => {
-            const badge = etiquetaEstado(v.estado);
             const origenTxt =
               v.origen_direccion ??
               formatearReferenciaHuancavelica({
@@ -203,60 +169,53 @@ export default function PantallaHistorialPasajero() {
 
             return (
               <View key={v.id} style={[styles.tarjeta, sombras.suave]}>
-                <View style={styles.filaSuperior}>
-                  <View style={[styles.badge, { backgroundColor: badge.bg }]}>
-                    <Text style={[styles.textoBadge, { color: badge.fg }]}>
-                      {badge.texto}
-                    </Text>
-                  </View>
+                <View style={styles.filaTop}>
                   <Text style={styles.fecha}>
                     {new Date(v.created_at).toLocaleString('es-PE', {
                       day: '2-digit',
-                      month: '2-digit',
+                      month: 'short',
                       hour: '2-digit',
                       minute: '2-digit',
                     })}
                   </Text>
+                  <Text style={styles.precio}>
+                    S/ {Number(precioMostrado).toFixed(2)}
+                  </Text>
                 </View>
 
-                <RutaVisual origen={origenTxt} destino={destinoTxt} compacto />
-
-                <View style={styles.filaInferior}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text style={styles.precio}>
-                      S/ {Number(precioMostrado).toFixed(2)}
-                    </Text>
-                    <BadgeMetodoPago metodo={v.metodo_pago} compacto />
+                <View style={styles.filaRuta}>
+                  <View style={styles.pinAmarillo}>
+                    <Icono nombre="mapa" size={16} color={colores.texto} />
                   </View>
-                  {v.distancia_km ? (
-                    <Text style={styles.distancia}>
-                      {v.distancia_km.toFixed(1)} km
-                    </Text>
-                  ) : null}
+                  <Text style={styles.textoRuta} numberOfLines={2}>
+                    {origenTxt} → {destinoTxt}
+                  </Text>
                 </View>
 
-                {v.estado === 'completado' && v.conductor_id ? (
-                  v.calificacion_conductor ? (
-                    <View style={styles.filaCalificado}>
-                      <Text style={styles.calificado}>Tu calificación:</Text>
-                      <View style={styles.estrellasPequenas}>
-                        {Array.from({ length: v.calificacion_conductor }).map((_, i) => (
-                          <Icono
-                            key={i}
-                            nombre="estrella"
-                            size={13}
-                            color={colores.acento}
-                            relleno
-                          />
-                        ))}
-                      </View>
-                      <Text style={styles.calificado}>
-                        ({v.calificacion_conductor}/5)
+                <View style={styles.filaPie}>
+                  <View style={styles.filaMetaIzq}>
+                    <BadgeMetodoPago metodo={v.metodo_pago} compacto />
+                    {v.distancia_km ? (
+                      <Text style={styles.distancia}>
+                        {v.distancia_km.toFixed(1)} km
                       </Text>
-                    </View>
-                  ) : (
-                    <View style={styles.filaCalificar}>
-                      <Text style={styles.textoCalificar}>Calificar conductor:</Text>
+                    ) : null}
+                  </View>
+
+                  {v.estado === 'completado' && v.conductor_id ? (
+                    v.calificacion_conductor ? (
+                      <View style={styles.pillRating}>
+                        <Icono
+                          nombre="estrella"
+                          size={12}
+                          color={colores.acentoOscuro}
+                          relleno
+                        />
+                        <Text style={styles.textoRating}>
+                          {Number(v.calificacion_conductor).toFixed(1)}
+                        </Text>
+                      </View>
+                    ) : (
                       <View style={styles.estrellas}>
                         {[1, 2, 3, 4, 5].map((n) => (
                           <Pressable
@@ -268,16 +227,16 @@ export default function PantallaHistorialPasajero() {
                           >
                             <Icono
                               nombre="estrella"
-                              size={20}
+                              size={17}
                               color={colores.acento}
                               relleno
                             />
                           </Pressable>
                         ))}
                       </View>
-                    </View>
-                  )
-                ) : null}
+                    )
+                  ) : null}
+                </View>
               </View>
             );
           })}
@@ -292,48 +251,30 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colores.superficie,
   },
-  cabecera: {
-    paddingHorizontal: 20,
-    paddingBottom: 14,
-    backgroundColor: colores.secundario,
-    borderBottomWidth: 1,
-    borderBottomColor: colores.secundarioMedio,
-  },
-  titulo: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.3,
-  },
-  subtitulo: {
-    fontSize: 13,
-    color: 'rgba(247, 248, 250, 0.78)',
-    marginTop: 2,
-  },
-  filaFiltros: {
+  segmentadoWrap: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
-  },
-  chipFiltro: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    backgroundColor: colores.primarioSuave,
     borderRadius: radios.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    padding: 4,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.16)',
+    borderColor: colores.borde,
   },
-  chipFiltroActivo: {
-    backgroundColor: colores.acento,
-    borderColor: colores.acento,
+  segmentoBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: radios.pill,
+    alignItems: 'center',
   },
-  textoChipFiltro: {
+  segmentoBtnActivo: {
+    backgroundColor: colores.primario,
+  },
+  segmentoTexto: {
     fontSize: 12,
-    fontWeight: '600',
-    color: 'rgba(255, 255, 255, 0.85)',
+    fontWeight: '700',
+    color: colores.textoSecundario,
   },
-  textoChipFiltroActivo: {
-    color: colores.texto,
+  segmentoTextoActivo: {
+    color: '#FFFFFF',
     fontWeight: '800',
   },
   centrado: {
@@ -348,14 +289,14 @@ const styles = StyleSheet.create({
     borderRadius: 34,
     backgroundColor: colores.primarioSuave,
     borderWidth: 1,
-    borderColor: colores.primarioBorde,
+    borderColor: colores.borde,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
   },
   tituloVacio: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     color: colores.texto,
     marginBottom: 4,
     textAlign: 'center',
@@ -368,86 +309,91 @@ const styles = StyleSheet.create({
     lineHeight: 19,
   },
   lista: {
-    padding: 16,
-    gap: 12,
+    padding: 18,
+    gap: 14,
   },
   tarjeta: {
     backgroundColor: colores.fondo,
-    borderRadius: radios.lg,
-    padding: 15,
+    borderRadius: radios.xl - 2,
+    padding: 16,
     borderWidth: 1,
     borderColor: colores.borde,
   },
-  filaSuperior: {
+  filaTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 12,
   },
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: radios.pill,
-  },
-  textoBadge: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
   fecha: {
     fontSize: 12,
+    fontWeight: '600',
     color: colores.textoSuave,
   },
-  filaInferior: {
+  precio: {
+    fontSize: 19,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    color: colores.primario,
+  },
+  filaRuta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 14,
+  },
+  pinAmarillo: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: colores.acento,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textoRuta: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '800',
+    color: colores.texto,
+    lineHeight: 20,
+  },
+  filaPie: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 12,
-    paddingTop: 10,
+    paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colores.borde,
   },
-  precio: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colores.secundario,
+  filaMetaIzq: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   distancia: {
     fontSize: 12,
-    color: colores.textoSuave,
-    fontWeight: '600',
-  },
-  filaCalificado: {
-    marginTop: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  estrellasPequenas: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-  },
-  calificado: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colores.advertenciaOscuro,
-  },
-  filaCalificar: {
-    marginTop: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  textoCalificar: {
-    fontSize: 12,
     fontWeight: '600',
     color: colores.textoSuave,
+  },
+  pillRating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colores.acentoSuave,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radios.pill,
+  },
+  textoRating: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colores.texto,
   },
   estrellas: {
     flexDirection: 'row',
-    gap: 6,
+    gap: 4,
   },
   botonEstrella: {
-    padding: 3,
+    padding: 2,
   },
 });

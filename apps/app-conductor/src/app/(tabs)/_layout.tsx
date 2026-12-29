@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Icono,
   colores,
-  radios,
   useAuthStore,
   type NombreIcono,
 } from '@hvca/shared';
@@ -20,8 +19,8 @@ function TabIcono({
   focused: boolean;
 }) {
   return (
-    <View style={[styles.pildora, focused && styles.pildoraActiva]}>
-      <Icono nombre={nombre} size={20} color={color} activo={focused} />
+    <View style={styles.iconoWrap}>
+      <Icono nombre={nombre} size={21} color={color} activo={focused} />
     </View>
   );
 }
@@ -40,7 +39,7 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colores.secundario,
+        tabBarActiveTintColor: colores.primario,
         tabBarInactiveTintColor: colores.textoSuave,
         tabBarLabelStyle: styles.etiqueta,
         tabBarStyle: [
@@ -64,16 +63,25 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="historial"
         options={{
-          title: 'Mis Viajes',
+          title: 'Viajes',
           tabBarIcon: ({ color, focused }) => (
-            <TabIcono nombre="viajes" color={color} focused={focused} />
+            <TabIcono nombre="taxi" color={color} focused={focused} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="ganancias"
+        options={{
+          title: 'Ganancias',
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcono nombre="billete" color={color} focused={focused} />
           ),
         }}
       />
       <Tabs.Screen
         name="perfil"
         options={{
-          title: 'Mi Perfil',
+          title: 'Perfil',
           tabBarIcon: ({ color, focused }) => (
             <TabIcono nombre="perfil" color={color} focused={focused} />
           ),
@@ -90,7 +98,7 @@ const styles = StyleSheet.create({
     borderTopColor: colores.borde,
     paddingTop: 6,
     elevation: 10,
-    shadowColor: '#0F172A',
+    shadowColor: '#2E1065',
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.06,
     shadowRadius: 8,
@@ -100,16 +108,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: 2,
   },
-  pildora: {
-    width: 44,
-    height: 28,
-    borderRadius: radios.pill,
+  iconoWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  pildoraActiva: {
-    backgroundColor: colores.primarioSuave,
-    borderWidth: 1,
-    borderColor: colores.primarioBorde,
   },
 });

@@ -80,7 +80,7 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: radios.md,
+    borderRadius: radios.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },

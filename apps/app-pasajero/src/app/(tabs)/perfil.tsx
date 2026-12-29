@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,7 +10,7 @@ import { Redirect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  Button,
+  CabeceraPantallaStitch,
   Icono,
   SeccionLegalYCuenta,
   SeccionVerificacionTelefono,
@@ -60,87 +61,50 @@ export default function PantallaPerfilPasajero() {
   }
 
   const iniciales = (perfil?.nombre || session.user.email || 'P')
+    .trim()
+    .split(/\s+/)
     .slice(0, 2)
-    .toUpperCase();
+    .map((p) => p[0] ?? '')
+    .join('')
+    .toUpperCase() || 'HR';
 
   return (
     <View style={styles.pantalla}>
-      <View
-        style={[
-          styles.cabeceraSuperior,
-          { paddingTop: Math.max(insets.top, 16) + 4 },
-        ]}
-      >
-        <Text style={styles.tituloPantalla}>Mi Perfil</Text>
-        <Text style={styles.subtituloPantalla}>
-          Tu cuenta y seguridad en Haku Ride
-        </Text>
-      </View>
+      <CabeceraPantallaStitch titulo="Perfil" rol="pasajero" />
 
       <ScrollView
         contentContainerStyle={[
           styles.contenido,
-          { paddingBottom: Math.max(insets.bottom, 20) + 16 },
+          { paddingBottom: Math.max(insets.bottom, 20) + 18 },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.columnaCentral}>
-          {/* Cabecera del Perfil */}
+          {/* Tarjeta principal de perfil fiel a Stitch */}
           <View style={[styles.headerPerfil, sombras.suave]}>
             <View style={styles.avatar}>
               <Text style={styles.textoAvatar}>{iniciales}</Text>
             </View>
 
             <View style={styles.infoUsuario}>
-              <Text style={styles.nombre} numberOfLines={1}>
+              <Text style={styles.nombre} numberOfLines={2}>
                 {perfil?.nombre || 'Pasajero Haku Ride'}
               </Text>
-              <Text style={styles.email} numberOfLines={1}>
-                {session.user.email || 'Sin correo asociado'}
+              <Text style={styles.subInfo} numberOfLines={1}>
+                {perfil?.telefono || session.user.email || 'Cuenta Haku Ride'}
               </Text>
-              <View style={styles.badgeRol}>
-                <Text style={styles.textoBadgeRol}>PASAJERO</Text>
-              </View>
+            </View>
+
+            <View style={styles.pillRating}>
+              <Icono nombre="estrella" size={13} color={colores.acentoOscuro} relleno />
+              <Text style={styles.textoRating}>
+                {(perfil?.calificacion_promedio ?? 5.0).toFixed(2)}
+              </Text>
             </View>
           </View>
 
-          {/* Métrica / Reputación */}
-          <View style={styles.filaMetricas}>
-            <View style={[styles.cardMetrica, sombras.suave]}>
-              <View style={styles.filaEstadoMetrica}>
-                <Icono
-                  nombre="estrella"
-                  size={16}
-                  color={colores.acento}
-                  relleno
-                />
-                <Text style={styles.valorMetrica}>
-                  {(perfil?.calificacion_promedio ?? 5.0).toFixed(1)}
-                </Text>
-              </View>
-              <Text style={styles.etiquetaMetrica}>Calificación</Text>
-            </View>
-            <View style={[styles.cardMetrica, sombras.suave]}>
-              <View style={styles.filaEstadoMetrica}>
-                <Icono
-                  nombre={perfil?.telefono_verificado ? 'escudo' : 'alerta'}
-                  size={16}
-                  color={
-                    perfil?.telefono_verificado
-                      ? colores.exito
-                      : colores.advertencia
-                  }
-                />
-                <Text style={styles.valorMetrica}>
-                  {perfil?.telefono_verificado ? 'Verificado' : 'Pendiente'}
-                </Text>
-              </View>
-              <Text style={styles.etiquetaMetrica}>Teléfono</Text>
-            </View>
-          </View>
-
-          {/* Sección de Validación Telefónica */}
+          {/* Sección de Validación Telefónica (con 6 cajas OTP Stitch) */}
           <SeccionVerificacionTelefono perfil={perfil} />
 
           {/* Acceso directo a Haku Ride Conductor */}
@@ -152,15 +116,22 @@ export default function PantallaPerfilPasajero() {
           {/* Cumplimiento legal y eliminación de cuenta (Google Play) */}
           <SeccionLegalYCuenta rol="pasajero" />
 
-          {/* Botón de Cierre de Sesión */}
-          <Button
-            label="Cerrar Sesión"
-            variante="peligro"
-            icono={<Icono nombre="salir" size={17} color="#FFFFFF" />}
+          {/* Botón pill blanco de cierre de sesión fiel a Stitch */}
+          <Pressable
             onPress={handleCerrarSesion}
-            cargando={cerrandoSesion}
-            estilo={styles.botonSalir}
-          />
+            disabled={cerrandoSesion}
+            style={({ pressed }) => [
+              styles.botonSalirStitch,
+              sombras.suave,
+              pressed && { opacity: 0.85 },
+            ]}
+            accessibilityRole="button"
+          >
+            <Icono nombre="salir" size={18} color={colores.peligro} />
+            <Text style={styles.textoSalirStitch}>
+              {cerrandoSesion ? 'Cerrando sesión...' : 'Cerrar sesión'}
+            </Text>
+          </Pressable>
         </View>
       </ScrollView>
     </View>
@@ -172,26 +143,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colores.superficie,
   },
-  cabeceraSuperior: {
-    paddingHorizontal: 20,
-    paddingBottom: 14,
-    backgroundColor: colores.secundario,
-    borderBottomWidth: 1,
-    borderBottomColor: colores.secundarioMedio,
-  },
-  tituloPantalla: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.3,
-  },
-  subtituloPantalla: {
-    fontSize: 13,
-    color: 'rgba(247, 248, 250, 0.78)',
-    marginTop: 2,
-  },
   contenido: {
-    padding: 16,
+    padding: 18,
     alignItems: 'center',
   },
   columnaCentral: {
@@ -201,89 +154,72 @@ const styles = StyleSheet.create({
   headerPerfil: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    gap: 14,
     backgroundColor: colores.fondo,
-    padding: 16,
-    borderRadius: radios.lg,
+    padding: 18,
+    borderRadius: radios.xl,
     borderWidth: 1,
     borderColor: colores.borde,
-    marginBottom: 12,
+    marginBottom: 4,
   },
   avatar: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
     backgroundColor: colores.primario,
-    borderWidth: 2,
-    borderColor: colores.acento,
     alignItems: 'center',
     justifyContent: 'center',
   },
   textoAvatar: {
-    color: colores.acento,
+    color: '#FFFFFF',
     fontSize: 22,
     fontWeight: '900',
+    fontStyle: 'italic',
   },
   infoUsuario: {
     flex: 1,
   },
   nombre: {
-    fontSize: 18,
-    fontWeight: '800',
+    fontSize: 19,
+    fontWeight: '900',
+    fontStyle: 'italic',
     color: colores.texto,
+    lineHeight: 23,
   },
-  email: {
+  subInfo: {
     fontSize: 13,
     color: colores.textoSuave,
-    marginTop: 2,
+    marginTop: 3,
   },
-  badgeRol: {
-    backgroundColor: colores.primarioSuave,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: radios.sm - 2,
-    marginTop: 6,
-    borderWidth: 1,
-    borderColor: colores.primarioBorde,
-  },
-  textoBadgeRol: {
-    color: colores.secundario,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  filaMetricas: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 4,
-  },
-  cardMetrica: {
-    flex: 1,
-    backgroundColor: colores.fondo,
-    borderRadius: radios.lg - 2,
-    padding: 14,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colores.borde,
-  },
-  filaEstadoMetrica: {
+  pillRating: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
+    backgroundColor: colores.acentoSuave,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radios.pill,
   },
-  valorMetrica: {
-    fontSize: 17,
+  textoRating: {
+    fontSize: 13,
     fontWeight: '800',
     color: colores.texto,
   },
-  etiquetaMetrica: {
-    fontSize: 11,
-    color: colores.textoSuave,
-    marginTop: 3,
-    fontWeight: '600',
+  botonSalirStitch: {
+    marginTop: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colores.fondo,
+    borderRadius: radios.pill,
+    borderWidth: 1.2,
+    borderColor: colores.borde,
+    paddingVertical: 15,
   },
-  botonSalir: {
-    marginTop: 12,
+  textoSalirStitch: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: colores.peligro,
   },
 });

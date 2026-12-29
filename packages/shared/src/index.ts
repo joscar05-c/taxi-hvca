@@ -88,6 +88,8 @@ export { BotonGoogle } from './ui/BotonGoogle';
 export type { BotonGoogleProps } from './ui/BotonGoogle';
 export { CabeceraAuth } from './ui/CabeceraAuth';
 export type { CabeceraAuthProps } from './ui/CabeceraAuth';
+export { CabeceraPantallaStitch } from './ui/CabeceraPantallaStitch';
+export type { CabeceraPantallaStitchProps } from './ui/CabeceraPantallaStitch';
 export { ChatViajeModal } from './ui/ChatViajeModal';
 export type { ChatViajeModalProps } from './ui/ChatViajeModal';
 export {
@@ -110,12 +112,16 @@ export { Input } from './ui/Input';
 export type { InputProps } from './ui/Input';
 export { LogoHaku } from './ui/LogoHaku';
 export type { LogoHakuProps } from './ui/LogoHaku';
+export { ModalViajeFinalizadoStitch } from './ui/ModalViajeFinalizadoStitch';
+export type { ModalViajeFinalizadoStitchProps } from './ui/ModalViajeFinalizadoStitch';
 export { ONBOARDING_IMAGENES, OnboardingCarousel } from './ui/OnboardingCarousel';
 export type {
   EstiloSlideOnboarding,
   OnboardingCarouselProps,
   OnboardingSlide,
 } from './ui/OnboardingCarousel';
+export { PantallaAuthStitch } from './ui/PantallaAuthStitch';
+export type { PantallaAuthStitchProps } from './ui/PantallaAuthStitch';
 export { RutaVisual } from './ui/RutaVisual';
 export type { RutaVisualProps } from './ui/RutaVisual';
 export { SeccionLegalYCuenta } from './ui/SeccionLegalYCuenta';
@@ -136,6 +142,7 @@ export { useChatViaje } from './hooks/useChatViaje';
 export type { UseChatViajeParams, UseChatViajeResult } from './hooks/useChatViaje';
 export { useGoogleLogin } from './hooks/useGoogleLogin';
 export type { UseGoogleLoginResult } from './hooks/useGoogleLogin';
+export { useMetodoPagoPreferido } from './hooks/useMetodoPagoPreferido';
 export { useNotificacionesHaku } from './hooks/useNotificacionesHaku';
 export { useOnboarding } from './hooks/useOnboarding';
 export type { UseOnboardingResult } from './hooks/useOnboarding';

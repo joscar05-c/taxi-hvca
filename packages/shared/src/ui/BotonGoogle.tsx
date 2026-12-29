@@ -72,14 +72,14 @@ export function BotonGoogle({
 const styles = StyleSheet.create({
   boton: {
     backgroundColor: colores.fondo,
-    borderWidth: 1.2,
+    borderWidth: 1.5,
     borderColor: colores.borde,
-    borderRadius: radios.md,
+    borderRadius: radios.pill,
     paddingVertical: 13,
     paddingHorizontal: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
+    minHeight: 50,
   },
   presionado: {
     backgroundColor: colores.superficie,

@@ -25,6 +25,8 @@ import {
   DESTINOS_FRECUENTES_HVCA,
   HUANCAVELICA_CENTRO,
   Icono,
+  LogoHaku,
+  ModalViajeFinalizadoStitch,
   RutaVisual,
   SelectorMetodoPago,
   TARIFAS_POR_DEFECTO,
@@ -48,6 +50,7 @@ import {
   useChatViaje,
   useDialog,
   useForegroundLocation,
+  useMetodoPagoPreferido,
   useNotificacionesHaku,
   useRutaVial,
   useToast,
@@ -186,7 +189,9 @@ export default function PantallaMapa() {
   const [origenDireccion, setOrigenDireccion] = useState<string | null>(null);
   const [destinoDireccion, setDestinoDireccion] = useState<string | null>(null);
   const [tarifa, setTarifa] = useState('');
-  const [metodoPago, setMetodoPago] = useState<MetodoPago>('efectivo');
+  const { metodoPreferido } = useMetodoPagoPreferido();
+  const [metodoPago, setMetodoPago] = useState<MetodoPago>(metodoPreferido);
+  const [modalCalifOmitido, setModalCalifOmitido] = useState(false);
   const [chatAbierto, setChatAbierto] = useState(false);
   const [configPlataforma, setConfigPlataforma] =
     useState<ConfiguracionTarifas>(TARIFAS_POR_DEFECTO);
@@ -203,6 +208,18 @@ export default function PantallaMapa() {
 
   const [viajeAceptado, setViajeAceptado] = useState<SolicitudViaje | null>(null);
   const [perfilConductor, setPerfilConductor] = useState<Profile | null>(null);
+
+  useEffect(() => {
+    if (!solicitud && !viajeAceptado) {
+      setMetodoPago(metodoPreferido);
+    }
+  }, [metodoPreferido, solicitud, viajeAceptado]);
+
+  useEffect(() => {
+    if (viajeAceptado?.estado !== 'completado') {
+      setModalCalifOmitido(false);
+    }
+  }, [viajeAceptado?.id, viajeAceptado?.estado]);
   const [estrellasSeleccionadas, setEstrellasSeleccionadas] = useState<number>(5);
   const [calificacionEnviada, setCalificacionEnviada] = useState(false);
 
@@ -1499,7 +1516,7 @@ export default function PantallaMapa() {
         </View>
       ) : null}
 
-      {/* Controles flotantes superiores */}
+      {/* Controles flotantes superiores estilo Stitch */}
       <View
         pointerEvents="box-none"
         style={[
@@ -1512,14 +1529,13 @@ export default function PantallaMapa() {
         ]}
       >
         <View style={[styles.pillEstadoSuperior, sombras.media]}>
-          <View
-            style={[
-              styles.puntoSuperior,
-              { backgroundColor: colorPuntoSuperior },
-            ]}
-          />
+          <LogoHaku size={24} />
           <Text style={styles.textoEstadoSuperior} numberOfLines={1}>
-            {etiquetaSuperior}
+            {enViaje
+              ? infoConductorViaje
+                ? `Llega en ${infoConductorViaje.minutos} min`
+                : etiquetaSuperior
+              : 'HAKU RIDE'}
           </Text>
         </View>
 
@@ -1538,10 +1554,7 @@ export default function PantallaMapa() {
           ]}
           accessibilityLabel={enViaje ? 'Centrar mapa en el viaje' : 'Ir a mi ubicación'}
         >
-          <Icono nombre="objetivo" size={18} color={colores.secundario} />
-          <Text style={styles.botonUbicacionTexto}>
-            {enViaje ? 'Centrar' : 'Mi ubicación'}
-          </Text>
+          <Icono nombre="objetivo" size={18} color={colores.primario} />
         </Pressable>
       </View>
 
@@ -1606,7 +1619,7 @@ export default function PantallaMapa() {
                 </>
               ) : !destinoCoords ? (
                 <>
-                  <Text style={styles.tituloSheet}>¿A dónde te llevamos?</Text>
+                  <Text style={styles.tituloSheet}>¿A dónde vamos hoy?</Text>
 
                   {/* Barra de búsqueda protagonista (abre autocompletado de direcciones) */}
                   <Pressable
@@ -2308,6 +2321,70 @@ export default function PantallaMapa() {
           onEnviar={enviarMensajeChat}
         />
       ) : null}
+
+      {viajeAceptado &&
+      viajeAceptado.estado === 'completado' &&
+      !calificacionEnviada &&
+      !viajeAceptado.calificacion_conductor &&
+      !modalCalifOmitido &&
+      userId &&
+      viajeAceptado.conductor_id ? (
+        <ModalViajeFinalizadoStitch
+          visible
+          rol="pasajero"
+          precio={Number(viajeAceptado.precio_final ?? viajeAceptado.precio_inicial)}
+          metodoPago={viajeAceptado.metodo_pago}
+          origen={
+            viajeAceptado.origen_direccion ??
+            origenDireccion ??
+            formatearReferenciaHuancavelica({
+              latitude: viajeAceptado.origen_lat,
+              longitude: viajeAceptado.origen_lng,
+            })
+          }
+          destino={
+            viajeAceptado.destino_direccion ??
+            destinoDireccion ??
+            formatearReferenciaHuancavelica({
+              latitude: viajeAceptado.destino_lat,
+              longitude: viajeAceptado.destino_lng,
+            })
+          }
+          distanciaKm={viajeAceptado.distancia_km ?? distanciaMostradaKm}
+          duracionMin={duracionMostradaMin}
+          contraparteNombre={perfilConductor?.nombre ?? 'tu conductor'}
+          contraparteSubtitulo={perfilConductor?.vehiculo ?? 'Vehículo Haku Ride'}
+          enviando={operando}
+          onOmitir={() => setModalCalifOmitido(true)}
+          onEnviarCalificacion={async (estrellas, comentario) => {
+            if (!viajeAceptado.conductor_id) return;
+            setOperando(true);
+            try {
+              await viajesRepository.calificarViaje({
+                solicitudId: viajeAceptado.id,
+                evaluadorId: userId,
+                evaluadoId: viajeAceptado.conductor_id,
+                rolEvaluador: 'pasajero',
+                estrellas,
+                comentario,
+              });
+              setEstrellasSeleccionadas(estrellas);
+              setCalificacionEnviada(true);
+              toast.exito(
+                '¡Gracias por calificar!',
+                `Enviaste ${estrellas} de 5 estrellas a tu conductor.`,
+              );
+            } catch (e) {
+              toast.error(
+                'No se pudo calificar',
+                e instanceof Error ? e.message : 'Intenta nuevamente.',
+              );
+            } finally {
+              setOperando(false);
+            }
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -2458,17 +2535,18 @@ const styles = StyleSheet.create({
   },
   textoEstadoSuperior: {
     fontSize: 13,
-    fontWeight: '700',
-    color: colores.texto,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    color: colores.primario,
+    letterSpacing: 0.3,
   },
   botonUbicacionFlotante: {
-    flexDirection: 'row',
+    width: 44,
+    height: 44,
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.96)',
-    borderRadius: radios.pill,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: colores.borde,
   },
@@ -2490,39 +2568,40 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: colores.fondo,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     paddingHorizontal: 18,
     paddingTop: 10,
     borderTopWidth: 1,
     borderColor: colores.borde,
   },
   handle: {
-    width: 38,
+    width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: colores.borde,
+    backgroundColor: colores.primarioBorde,
     alignSelf: 'center',
     marginBottom: 12,
   },
   tituloSheet: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colores.texto,
-    marginBottom: 10,
+    fontSize: 21,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    color: colores.primario,
+    marginBottom: 12,
     letterSpacing: -0.3,
   },
   barraBuscador: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: colores.superficieSecundaria,
-    borderWidth: 1.5,
-    borderColor: colores.primarioBorde,
-    borderRadius: radios.md,
-    paddingHorizontal: 14,
-    minHeight: 48,
-    marginBottom: 10,
+    backgroundColor: colores.primarioSuave,
+    borderWidth: 1.4,
+    borderColor: colores.borde,
+    borderRadius: radios.pill,
+    paddingHorizontal: 16,
+    minHeight: 50,
+    marginBottom: 12,
   },
   placeholderBuscador: {
     flex: 1,
