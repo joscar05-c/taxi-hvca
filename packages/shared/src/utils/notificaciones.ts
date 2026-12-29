@@ -41,7 +41,6 @@ export async function inicializarNotificacionesHaku(): Promise<{
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 180, 250],
         lightColor: '#6D28D9',
-        sound: 'default',
         enableVibrate: true,
         lockscreenVisibility:
           Notifications.AndroidNotificationVisibility.PUBLIC,
@@ -52,7 +51,6 @@ export async function inicializarNotificacionesHaku(): Promise<{
         importance: Notifications.AndroidImportance.HIGH,
         vibrationPattern: [0, 150, 100, 150],
         lightColor: '#6D28D9',
-        sound: 'default',
         enableVibrate: true,
       });
     }
@@ -141,7 +139,7 @@ export async function notificarEventoViaje(params: {
       content: {
         title: params.titulo,
         body: params.cuerpo,
-        sound: 'default',
+        sound: true,
         priority: Notifications.AndroidNotificationPriority.MAX,
         data: params.data ?? {},
       },
