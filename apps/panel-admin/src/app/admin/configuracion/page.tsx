@@ -8,6 +8,7 @@ import {
   DollarSign,
   Save,
   Server,
+  Wallet,
 } from 'lucide-react';
 
 import { AuthGuard } from '@/components/AuthGuard';
@@ -25,7 +26,8 @@ export default function ConfiguracionPage() {
   const [tarifaBase, setTarifaBase] = useState('3.50');
   const [precioKm, setPrecioKm] = useState('1.80');
   const [tarifaMinima, setTarifaMinima] = useState('5.00');
-  const [comision, setComision] = useState('10');
+  const [comision, setComision] = useState('0');
+  const [recargasHabilitadas, setRecargasHabilitadas] = useState(false);
   const [ultimaActualizacion, setUltimaActualizacion] = useState<string | null>(null);
   const [actualizadoPor, setActualizadoPor] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -48,6 +50,7 @@ export default function ConfiguracionPage() {
     if (typeof data.comision_porcentaje === 'number') {
       setComision(String(data.comision_porcentaje));
     }
+    setRecargasHabilitadas(data.recargas_habilitadas === true);
     setUltimaActualizacion(data.updated_at ?? null);
     setActualizadoPor(data.updated_by ?? null);
   }, []);
@@ -118,6 +121,7 @@ export default function ConfiguracionPage() {
         precio_por_km: Math.round(numKm * 100) / 100,
         tarifa_minima: Math.round(numMinima * 100) / 100,
         comision_porcentaje: Math.round(numComision * 100) / 100,
+        recargas_habilitadas: recargasHabilitadas,
         updated_at: new Date().toISOString(),
         updated_by: user?.email ?? user?.uid ?? null,
       };
@@ -144,10 +148,10 @@ export default function ConfiguracionPage() {
         {/* Parámetros de Tarifas */}
         <div className="glass-panel rounded-2xl p-6">
           <div className="flex items-center gap-2.5 mb-6 pb-4 border-b border-gray-800">
-            <DollarSign className="h-5 w-5 text-emerald-400" />
+            <DollarSign className="h-5 w-5 text-[#FACC15]" />
             <div>
               <h3 className="text-base font-bold text-white">
-                Parámetros de Tarifas y Precios
+                Parámetros de Tarifas, Comisiones y Recargas
               </h3>
               <p className="text-xs text-gray-400">
                 Sincronizados en tiempo real con las apps móviles mediante Firestore
@@ -220,8 +224,44 @@ export default function ConfiguracionPage() {
                 disabled={cargando || guardando}
                 value={comision}
                 onChange={(e) => setComision(e.target.value)}
-                className="w-full rounded-xl bg-gray-900 border border-gray-800 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none disabled:opacity-50"
+                className="w-full rounded-xl bg-gray-900 border border-gray-800 px-3.5 py-2.5 text-sm text-white focus:border-[#6D28D9] focus:outline-none disabled:opacity-50"
               />
+            </div>
+
+            {/* Interruptor dinámico de Billetera y Recargas en App Conductor */}
+            <div className="rounded-2xl bg-[#16102B] border border-violet-500/30 p-4 flex items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#6D28D9]/30 text-[#FACC15]">
+                  <Wallet className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-white">
+                    Billetera y Recargas Yape/Plin (App Conductor)
+                  </p>
+                  <p className="text-[11px] text-gray-400 mt-0.5 leading-relaxed">
+                    {recargasHabilitadas
+                      ? 'ACTIVADO: los conductores ven su saldo de comisiones y el botón Recargar.'
+                      : 'OCULTO (Lanzamiento 0%): se oculta el botón Recargar y la billetera para evitar confusión inicial.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={cargando || guardando}
+                onClick={() => setRecargasHabilitadas((prev) => !prev)}
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
+                  recargasHabilitadas ? 'bg-[#6D28D9]' : 'bg-gray-700'
+                }`}
+                aria-pressed={recargasHabilitadas}
+              >
+                <span
+                  className={`inline-block h-5 w-5 transform rounded-full transition-transform ${
+                    recargasHabilitadas
+                      ? 'translate-x-6 bg-[#FACC15]'
+                      : 'translate-x-1 bg-gray-300'
+                  }`}
+                />
+              </button>
             </div>
 
             {ultimaActualizacion && (
@@ -233,7 +273,7 @@ export default function ConfiguracionPage() {
 
             <div className="pt-4 flex items-center justify-between">
               {guardado ? (
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-[#FACC15]">
                   <CheckCircle className="h-4 w-4" />
                   Cambios guardados en Firestore
                 </span>
@@ -242,9 +282,9 @@ export default function ConfiguracionPage() {
               <button
                 type="submit"
                 disabled={cargando || guardando}
-                className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-500/20 hover:from-emerald-600 hover:to-teal-600 transition-all disabled:opacity-50"
+                className="flex items-center gap-2 rounded-xl bg-[#6D28D9] hover:bg-[#5B21B6] px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-[#6D28D9]/25 transition-all disabled:opacity-50"
               >
-                <Save className="h-4 w-4" />
+                <Save className="h-4 w-4 text-[#FACC15]" />
                 {guardando ? 'Guardando...' : 'Guardar Parámetros'}
               </button>
             </div>

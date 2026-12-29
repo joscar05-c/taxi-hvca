@@ -2,9 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,6 +11,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useAlturaTeclado } from '../hooks/useAlturaTeclado';
 
 import {
   MENSAJES_RAPIDOS_CONDUCTOR,
@@ -56,6 +56,7 @@ export function ChatViajeModal({
   onEnviar,
 }: ChatViajeModalProps) {
   const insets = useSafeAreaInsets();
+  const alturaTeclado = useAlturaTeclado();
   const [borrador, setBorrador] = useState('');
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
   const listaRef = useRef<FlatList<MensajeChatViaje>>(null);
@@ -96,9 +97,11 @@ export function ChatViajeModal({
       presentationStyle="pageSheet"
       onRequestClose={onCerrar}
     >
-      <KeyboardAvoidingView
-        style={styles.contenedor}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      <View
+        style={[
+          styles.contenedor,
+          { paddingBottom: alturaTeclado > 0 ? alturaTeclado : 0 },
+        ]}
       >
         {/* Cabecera Haku Ride */}
         <View
@@ -220,7 +223,10 @@ export function ChatViajeModal({
           style={[
             styles.barraInput,
             sombras.suave,
-            { paddingBottom: Math.max(insets.bottom, 10) + 4 },
+            {
+              paddingBottom:
+                alturaTeclado > 0 ? 10 : Math.max(insets.bottom, 16) + 8,
+            },
           ]}
         >
           <TextInput
@@ -250,7 +256,7 @@ export function ChatViajeModal({
             )}
           </Pressable>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }

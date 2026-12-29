@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
-  KeyboardAvoidingView,
   Linking,
   Platform,
   Pressable,
@@ -45,6 +44,7 @@ import {
   radios,
   seguridadRepository,
   sombras,
+  useAlturaTeclado,
   useAuth,
   useAuthStore,
   useChatViaje,
@@ -153,6 +153,7 @@ function obtenerIniciales(nombre: string): string {
 
 export default function PantallaMapa() {
   const insets = useSafeAreaInsets();
+  const alturaTeclado = useAlturaTeclado();
   const router = useRouter();
   const { perfil, sesion } = useAuth();
   const { setPerfil } = useAuthStore();
@@ -1357,8 +1358,15 @@ export default function PantallaMapa() {
 
   return (
     <View style={styles.contenedor}>
-      {centroMapa ? (
-        <MapView
+      {/* Zona de mapa visible encima del bottom sheet para que el pin central nunca quede tapado */}
+      <View
+        style={[
+          styles.zonaMapa,
+          alturaTeclado > 0 && styles.zonaMapaTeclado,
+        ]}
+      >
+        {centroMapa ? (
+          <MapView
           ref={mapRef}
           style={styles.mapa}
           initialRegion={{
@@ -1557,22 +1565,29 @@ export default function PantallaMapa() {
           <Icono nombre="objetivo" size={18} color={colores.primario} />
         </Pressable>
       </View>
+      </View>
 
-      {/* Panel inferior moderno (Bottom Sheet) */}
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        pointerEvents="box-none"
-        style={styles.keyboardBottom}
+      {/* Panel inferior moderno (Bottom Sheet) en flujo vertical bajo el mapa */}
+      <View
+        style={[
+          styles.keyboardBottom,
+          {
+            paddingBottom:
+              alturaTeclado > 0
+                ? Math.max(0, alturaTeclado - (62 + Math.max(insets.bottom, 16)))
+                : 0,
+          },
+        ]}
       >
         {!enViaje ? (
-          <View
-            style={[
-              styles.sheet,
-              sombras.media,
-              { paddingBottom: Math.max(insets.bottom, 12) + 4 },
-            ]}
-          >
+          <View style={[styles.sheet, sombras.media]}>
             <View style={styles.handle} />
+            <ScrollView
+              bounces={false}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.sheetScrollContenido}
+            >
 
             {mensaje ? (
               <View style={styles.bannerInfo}>
@@ -2002,17 +2017,18 @@ export default function PantallaMapa() {
                 />
               </>
             )}
+            </ScrollView>
           </View>
         ) : (
           /* Panel de viaje activo con stepper de 3 pasos */
-          <View
-            style={[
-              styles.sheet,
-              sombras.media,
-              { paddingBottom: Math.max(insets.bottom, 12) + 4 },
-            ]}
-          >
+          <View style={[styles.sheet, sombras.media]}>
             <View style={styles.handle} />
+            <ScrollView
+              bounces={false}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.sheetScrollContenido}
+            >
 
             {mensaje ? (
               <View style={styles.bannerInfo}>
@@ -2295,9 +2311,10 @@ export default function PantallaMapa() {
                 estilo={styles.botonNuevaSolicitud}
               />
             ) : null}
+            </ScrollView>
           </View>
         )}
-      </KeyboardAvoidingView>
+      </View>
 
       <BuscadorDireccionesModal
         visible={buscadorTipo !== null}
@@ -2393,6 +2410,14 @@ const styles = StyleSheet.create({
   contenedor: {
     flex: 1,
     backgroundColor: colores.superficie,
+  },
+  zonaMapa: {
+    flex: 1,
+    position: 'relative',
+    minHeight: 220,
+  },
+  zonaMapaTeclado: {
+    minHeight: 60,
   },
   mapa: {
     flex: 1,
@@ -2561,10 +2586,9 @@ const styles = StyleSheet.create({
   },
   /* Bottom Sheet */
   keyboardBottom: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    marginTop: -22,
+    zIndex: 10,
+    maxHeight: '64%',
   },
   sheet: {
     backgroundColor: colores.fondo,
@@ -2574,6 +2598,9 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     borderTopWidth: 1,
     borderColor: colores.borde,
+  },
+  sheetScrollContenido: {
+    paddingBottom: 14,
   },
   handle: {
     width: 40,

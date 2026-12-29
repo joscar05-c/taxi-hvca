@@ -135,6 +135,7 @@ export type { TemporizadorEsperaProps } from './ui/TemporizadorEspera';
 export { MARCA, PantallaCentrada, Etiqueta, colores, radios, sombras } from './ui/theme';
 
 // Hooks compartidos
+export { useAlturaTeclado } from './hooks/useAlturaTeclado';
 export { useAuth } from './hooks/useAuth';
 export type { UseAuthResult } from './hooks/useAuth';
 export { useAuthInit } from './hooks/useAuthInit';

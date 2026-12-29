@@ -41,6 +41,7 @@ import {
   obtenerDireccionLegible,
   radios,
   sombras,
+  useAlturaTeclado,
   useAuth,
   useBackgroundLocation,
   useChatViaje,
@@ -143,6 +144,7 @@ function esMismoDiaLocal(fechaIso: string, referencia: Date): boolean {
 
 export default function PantallaInicio() {
   const insets = useSafeAreaInsets();
+  const alturaTeclado = useAlturaTeclado();
   const router = useRouter();
   const { perfil, sesion } = useAuth();
   const dialog = useDialog();
@@ -1178,7 +1180,12 @@ export default function PantallaInicio() {
     >
       <ScrollView
         style={styles.pantalla}
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 24) + 12 }}
+        contentContainerStyle={{
+          paddingBottom:
+            alturaTeclado > 0
+              ? alturaTeclado + 24
+              : Math.max(insets.bottom, 24) + 12,
+        }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >

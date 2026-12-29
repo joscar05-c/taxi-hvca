@@ -33,7 +33,7 @@ export default function TabsLayout() {
     return <Redirect href="/login" />;
   }
 
-  const paddingInferior = Math.max(insets.bottom, 8);
+  const paddingInferior = Math.max(insets.bottom, 16);
 
   return (
     <Tabs
@@ -45,7 +45,7 @@ export default function TabsLayout() {
         tabBarStyle: [
           styles.barra,
           {
-            height: 58 + paddingInferior,
+            height: 62 + paddingInferior,
             paddingBottom: paddingInferior,
           },
         ],

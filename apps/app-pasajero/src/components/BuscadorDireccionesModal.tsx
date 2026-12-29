@@ -2,9 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -23,6 +21,7 @@ import {
   generarSessionToken,
   obtenerDetalleLugar,
   radios,
+  useAlturaTeclado,
   type Coordenadas,
   type FuenteSugerencia,
   type SugerenciaLugar,
@@ -59,6 +58,7 @@ export function BuscadorDireccionesModal({
   onElegirEnMapa,
 }: BuscadorDireccionesModalProps) {
   const insets = useSafeAreaInsets();
+  const alturaTeclado = useAlturaTeclado();
   const inputRef = useRef<TextInput | null>(null);
   const sessionTokenRef = useRef<string>(generarSessionToken());
 
@@ -198,9 +198,14 @@ export function BuscadorDireccionesModal({
       presentationStyle="fullScreen"
       onRequestClose={onCerrar}
     >
-      <KeyboardAvoidingView
-        style={styles.pantalla}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      <View
+        style={[
+          styles.pantalla,
+          {
+            paddingBottom:
+              alturaTeclado > 0 ? alturaTeclado : Math.max(insets.bottom, 16),
+          },
+        ]}
       >
         {/* Cabecera del buscador */}
         <View
@@ -365,7 +370,7 @@ export function BuscadorDireccionesModal({
             );
           }}
         />
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }

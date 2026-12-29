@@ -27,6 +27,7 @@ import {
   radios,
   sombras,
   traducirErrorFirebaseAuth,
+  useAlturaTeclado,
   useAuthStore,
   useDialog,
   useToast,
@@ -38,6 +39,7 @@ import {
 
 export default function PantallaPerfilConductor() {
   const insets = useSafeAreaInsets();
+  const alturaTeclado = useAlturaTeclado();
   const { session, perfil, setPerfil } = useAuthStore();
   const dialog = useDialog();
   const toast = useToast();
@@ -303,7 +305,12 @@ export default function PantallaPerfilConductor() {
       <ScrollView
         contentContainerStyle={[
           styles.contenido,
-          { paddingBottom: Math.max(insets.bottom, 20) + 18 },
+          {
+            paddingBottom:
+              alturaTeclado > 0
+                ? alturaTeclado + 24
+                : Math.max(insets.bottom, 20) + 18,
+          },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}

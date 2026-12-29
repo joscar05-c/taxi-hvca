@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Image,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,13 +18,16 @@ import {
   CabeceraPantallaStitch,
   Icono,
   Input,
+  TARIFAS_POR_DEFECTO,
   billeteraRepository,
   colores,
   radios,
   sombras,
+  useAlturaTeclado,
   useAuthStore,
   useToast,
   viajesRepository,
+  type ConfiguracionTarifas,
   type MovimientoBilletera,
   type SolicitudRecarga,
   type SolicitudViaje,
@@ -49,10 +50,13 @@ function esMismoDia(a: Date, b: Date): boolean {
 
 export default function PantallaGananciasConductor() {
   const insets = useSafeAreaInsets();
+  const alturaTeclado = useAlturaTeclado();
   const { session, perfil } = useAuthStore();
   const toast = useToast();
 
   const [viajes, setViajes] = useState<SolicitudViaje[]>([]);
+  const [configPlataforma, setConfigPlataforma] =
+    useState<ConfiguracionTarifas>(TARIFAS_POR_DEFECTO);
   const [movimientos, setMovimientos] = useState<MovimientoBilletera[]>([]);
   const [recargas, setRecargas] = useState<SolicitudRecarga[]>([]);
   const [mostrarMovimientos, setMostrarMovimientos] = useState(false);
@@ -68,6 +72,11 @@ export default function PantallaGananciasConductor() {
   const [enviandoRecarga, setEnviandoRecarga] = useState(false);
 
   const userId = session?.user?.id;
+  const recargasHabilitadas = configPlataforma.recargas_habilitadas === true;
+
+  useEffect(() => {
+    return viajesRepository.suscribirConfiguracionTarifas(setConfigPlataforma);
+  }, []);
 
   useEffect(() => {
     if (!userId) return;
@@ -254,18 +263,26 @@ export default function PantallaGananciasConductor() {
           <Text style={styles.montoHero}>S/ {metricas.hoyTotal.toFixed(2)}</Text>
 
           <View style={styles.filaHeroBottom}>
-            <Text style={styles.subHero}>
-              Saldo billetera: S/ {saldoComisiones.toFixed(2)}
-            </Text>
-            <Pressable
-              onPress={() => setModalRecargaAbierto(true)}
-              style={({ pressed }) => [
-                styles.botonAmarilloHero,
-                pressed && { opacity: 0.88 },
-              ]}
-            >
-              <Text style={styles.textoBotonAmarilloHero}>Recargar</Text>
-            </Pressable>
+            {recargasHabilitadas ? (
+              <>
+                <Text style={styles.subHero}>
+                  Saldo billetera: S/ {saldoComisiones.toFixed(2)}
+                </Text>
+                <Pressable
+                  onPress={() => setModalRecargaAbierto(true)}
+                  style={({ pressed }) => [
+                    styles.botonAmarilloHero,
+                    pressed && { opacity: 0.88 },
+                  ]}
+                >
+                  <Text style={styles.textoBotonAmarilloHero}>Recargar</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Text style={styles.subHero}>
+                Lanzamiento Huancavelica · 0% comisión (100% para ti)
+              </Text>
+            )}
           </View>
         </View>
 
@@ -334,8 +351,9 @@ export default function PantallaGananciasConductor() {
           </View>
         </View>
 
-        {/* Billetera de Comisiones y Recargas Yape/Plin */}
-        <View style={[styles.cardBilletera, sombras.suave]}>
+        {/* Billetera de Comisiones y Recargas Yape/Plin (visible dinámicamente desde Panel Admin) */}
+        {recargasHabilitadas ? (
+          <View style={[styles.cardBilletera, sombras.suave]}>
           <Pressable
             onPress={() => setMostrarMovimientos((p) => !p)}
             style={styles.filaBilleteraHeader}
@@ -428,21 +446,34 @@ export default function PantallaGananciasConductor() {
               )}
             </View>
           ) : null}
-        </View>
+          </View>
+        ) : null}
       </ScrollView>
 
-      {/* Modal Recarga Yape / Plin */}
+      {/* Modal Recarga Yape / Plin con soporte real de teclado y barra de navegación Android */}
       <Modal
-        visible={modalRecargaAbierto}
+        visible={modalRecargaAbierto && recargasHabilitadas}
         transparent
+        statusBarTranslucent
         animationType="slide"
         onRequestClose={() => setModalRecargaAbierto(false)}
       >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
+        <View
+          style={[
+            styles.modalBackdrop,
+            { paddingBottom: alturaTeclado > 0 ? alturaTeclado : 0 },
+          ]}
         >
-          <View style={[styles.modalCard, sombras.fuerte]}>
+          <View
+            style={[
+              styles.modalCard,
+              sombras.fuerte,
+              {
+                paddingBottom:
+                  alturaTeclado > 0 ? 18 : Math.max(insets.bottom, 24) + 18,
+              },
+            ]}
+          >
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Icono nombre="billetera" size={18} color={colores.primario} />
@@ -564,7 +595,7 @@ export default function PantallaGananciasConductor() {
               />
             </ScrollView>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
     </View>
   );

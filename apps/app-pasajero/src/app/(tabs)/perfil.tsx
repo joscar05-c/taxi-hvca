@@ -19,6 +19,7 @@ import {
   colores,
   radios,
   sombras,
+  useAlturaTeclado,
   useAuthStore,
   useDialog,
   useToast,
@@ -26,6 +27,7 @@ import {
 
 export default function PantallaPerfilPasajero() {
   const insets = useSafeAreaInsets();
+  const alturaTeclado = useAlturaTeclado();
   const { session, perfil } = useAuthStore();
   const dialog = useDialog();
   const toast = useToast();
@@ -75,7 +77,12 @@ export default function PantallaPerfilPasajero() {
       <ScrollView
         contentContainerStyle={[
           styles.contenido,
-          { paddingBottom: Math.max(insets.bottom, 20) + 18 },
+          {
+            paddingBottom:
+              alturaTeclado > 0
+                ? alturaTeclado + 24
+                : Math.max(insets.bottom, 20) + 18,
+          },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}

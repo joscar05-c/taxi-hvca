@@ -68,6 +68,7 @@ function normalizarConfiguracionTarifas(
       Number.isFinite(comision) && comision >= 0 && comision <= 100
         ? comision
         : TARIFAS_POR_DEFECTO.comision_porcentaje,
+    recargas_habilitadas: raw?.recargas_habilitadas === true,
     updated_at: raw?.updated_at ?? TARIFAS_POR_DEFECTO.updated_at,
     updated_by: raw?.updated_by ?? null,
   };

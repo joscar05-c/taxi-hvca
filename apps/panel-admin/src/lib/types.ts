@@ -176,6 +176,7 @@ export interface ConfiguracionTarifas {
   precio_por_km: number;
   tarifa_minima: number;
   comision_porcentaje: number;
+  recargas_habilitadas?: boolean;
   updated_at: string;
   updated_by?: string | null;
 }

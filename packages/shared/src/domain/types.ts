@@ -385,6 +385,8 @@ export type ConfiguracionTarifas = {
   precio_por_km: number;
   tarifa_minima: number;
   comision_porcentaje: number;
+  /** Controla dinámicamente si se muestra la Billetera y botón Recargar en App Conductor. */
+  recargas_habilitadas?: boolean;
   updated_at: string;
   updated_by?: string | null;
 };
@@ -393,7 +395,8 @@ export const TARIFAS_POR_DEFECTO: ConfiguracionTarifas = {
   tarifa_base: 3.5,
   precio_por_km: 1.8,
   tarifa_minima: 5.0,
-  comision_porcentaje: 10,
+  comision_porcentaje: 0,
+  recargas_habilitadas: false,
   updated_at: '',
   updated_by: null,
 };

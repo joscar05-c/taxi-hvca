@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
+import { useAlturaTeclado } from '../hooks/useAlturaTeclado';
 import { LogoHaku } from './LogoHaku';
 import { colores, radios, sombras } from './theme';
 
@@ -35,6 +36,7 @@ export function PantallaAuthStitch({
   pieLegal = 'Al continuar aceptas nuestros Términos de uso y Política de privacidad.',
 }: PantallaAuthStitchProps) {
   const insets = useSafeAreaInsets();
+  const alturaTeclado = useAlturaTeclado();
   const esConductor = rol === 'conductor';
   const colorHero = esConductor ? colores.primario : colores.acento;
   const colorMontanas = esConductor ? '#5B21B6' : '#F4BE0B';
@@ -113,7 +115,12 @@ export function PantallaAuthStitch({
           <View
             style={[
               styles.sheet,
-              { paddingBottom: Math.max(insets.bottom, 20) + 12 },
+              {
+                paddingBottom:
+                  alturaTeclado > 0
+                    ? alturaTeclado + 20
+                    : Math.max(insets.bottom, 24) + 16,
+              },
             ]}
           >
             <View style={styles.contenidoCentral}>

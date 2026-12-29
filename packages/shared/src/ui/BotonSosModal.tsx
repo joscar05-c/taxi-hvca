@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { seguridadRepository } from '../data/seguridad.repository';
 import type { Coordenadas, UserRole } from '../domain/types';
@@ -35,6 +36,7 @@ export interface BotonSosModalProps {
  * 3) Envío rápido de ubicación de emergencia por WhatsApp
  */
 export function BotonSosModal(props: BotonSosModalProps) {
+  const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [alertaEnviada, setAlertaEnviada] = useState(false);
@@ -120,10 +122,16 @@ export function BotonSosModal(props: BotonSosModalProps) {
       <Modal
         visible={visible}
         transparent
+        statusBarTranslucent
         animationType="fade"
         onRequestClose={() => setVisible(false)}
       >
-        <View style={styles.overlay}>
+        <View
+          style={[
+            styles.overlay,
+            { paddingBottom: Math.max(insets.bottom, 20) + 12 },
+          ]}
+        >
           <View style={[styles.card, sombras.fuerte]}>
             <View style={styles.cabecera}>
               <View style={styles.circuloSos}>
